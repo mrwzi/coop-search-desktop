@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Co-op Search</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">↗</span>Co-op Search</a>
+      <div class="topbar-actions"><span class="connection" id="connection" role="status">Connecting</span><button id="account-button" class="account-button" type="button" hidden>Account</button></div>
+    </div>
+  </header>
+  <section id="auth-screen" class="auth-screen" hidden aria-labelledby="auth-title">
+    <div class="auth-intro"><p class="eyebrow">YOUR PRIVATE JOB SEARCH</p><h1 id="auth-title">Find work that fits your next term.</h1><p>Save your profile, search current listings, and pick up where you left off.</p></div>
+    <div class="auth-card panel">
+      <div class="auth-tabs"><button id="show-login" type="button" class="selected">Sign in</button><button id="show-signup" type="button">Create account</button></div>
+      <form id="login-form" class="auth-form"><h2>Welcome back</h2><label>Email <input name="email" type="email" autocomplete="email" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button><button id="show-recovery" class="text-button" type="button">Use recovery code</button></form>
+      <form id="signup-form" class="auth-form" hidden><h2>Create your account</h2><p>Save your job search profile to your account. You stay signed in for 30 days unless you sign out.</p><label>Email <input name="email" type="email" autocomplete="email" required></label><label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm password <input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label><button type="submit">Create account</button></form>
+      <form id="recovery-form" class="auth-form" hidden><h2>Reset your password</h2><p>Enter the recovery code you received when you created your account.</p><label>Email <input name="email" type="email" autocomplete="email" required></label><label>Recovery code <input name="recoveryCode" autocomplete="off" required></label><label>New password <input name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><button type="submit">Reset password</button><button id="back-to-login" class="text-button" type="button">Back to sign in</button></form>
+      <p id="auth-status" role="status"></p>
+    </div>
+  </section>
+  <section id="recovery-code-screen" class="auth-screen" hidden aria-labelledby="recovery-title"><div class="auth-card panel"><h2 id="recovery-title">Your account is ready</h2><p id="recovery-explanation">Save this recovery code somewhere private in case you forget your password. It is shown only once.</p><code id="recovery-code"></code><button id="recovery-done" type="button">Continue to my job search</button></div></section>
+  <main id="app" hidden>
+    <details id="account-panel" class="account-panel panel" hidden><summary>Account settings</summary><p id="account-email"></p><p>Your saved profile is private to this account.</p><form id="password-form"><label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required></label><label>New password <input name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><button type="submit">Change password</button></form><details class="account-extra"><summary>Replace recovery code</summary><p>Use this if your old code was shared or lost. The new code appears once.</p><form id="rotate-code-form"><label>Current password <input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Make a new code</button></form></details><details class="account-extra"><summary>Delete account</summary><form id="delete-form"><label>Password to delete account <input name="password" type="password" autocomplete="current-password" required></label><button type="submit" class="danger">Delete my account and profile</button></form></details><button id="logout-button" type="button" class="secondary">Sign out</button><p id="account-status" role="status"></p></details>
+    <section class="hero" aria-labelledby="heading">
+      <div class="hero-intro">
+        <p class="eyebrow">YOUR JOB SEARCH, IN ONE PLACE</p>
+        <h1 id="heading">Find a co-op that <span>fits you.</span></h1>
+        <p class="hero-description">Explore live listings, compare requirements with your profile, and focus on the term that works for you.</p>
+        <div class="hero-steps" aria-label="How it works"><span>Choose a term</span><span aria-hidden="true">→</span><span>Review your matches</span></div>
+      </div>
+      <div class="hero-search">
+        <p class="search-eyebrow">PERSONALIZED SEARCH</p>
+        <h2>Find my matches</h2>
+        <p>Search across LinkedIn and company listings.</p>
+        <form id="match-form" class="match-controls">
+          <label>Work term
+            <select id="term" name="term">
+              <option value="next">Loading upcoming terms…</option>
+              <option value="">Explore roles (no term filter)</option>
+            </select>
+          </label>
+          <label>Posted within
+            <select id="window" name="window">
+              <option value="all" selected>Any posting date</option>
+              <option value="30">Last 30 days</option>
+              <option value="14">Last 14 days</option>
+              <option value="7">Last 7 days</option>
+              <option value="1">Last 24 hours</option>
+            </select>
+          </label>
+          <label class="source-choice">Job sites
+            <select id="source" name="source">
+              <option value="all">LinkedIn + other job sites</option>
+              <option value="linkedin">LinkedIn only</option>
+              <option value="other">Other job sites only</option>
+            </select>
+          </label>
+          <label id="include-unconfirmed-wrap" class="include-unconfirmed">
+            <input id="include-unconfirmed" type="checkbox">
+            <span>Include jobs that do not confirm this term</span>
+          </label>
+          <button type="submit">Find matches <span aria-hidden="true">↗</span></button>
+        </form>
+        <p id="term-status" class="term-status" role="status">Only upcoming work terms appear here.</p>
+      </div>
+    </section>
+
+    <div class="tool-grid">
+    <details id="profile-setup" class="profile-setup panel">
+      <summary><span class="tool-title">Your LinkedIn profile</span><span id="profile-state"></span></summary>
+      <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
+      <p>Start with your LinkedIn link. If LinkedIn limits what it shares, copy your profile text to complete the import.</p>
+      <form id="profile-form">
+        <div class="import-row">
+          <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
+          <button id="import-linkedin" type="button">Read LinkedIn link</button>
+        </div>
+        <div id="pdf-fallback" class="pdf-fallback" hidden>
+          <strong>Finish from your LinkedIn profile</strong>
+          <p>Open your profile, copy the visible name, headline, About, Experience, Education and Skills, then paste them here. No PDF is needed.</p>
+          <label for="linkedin-text">LinkedIn profile text <textarea id="linkedin-text" rows="7" placeholder="Paste your LinkedIn profile details here"></textarea></label>
+          <button id="import-text" type="button">Use these details</button>
+          <details class="pdf-option">
+            <summary>Have a LinkedIn PDF instead?</summary>
+            <p>You can also upload a LinkedIn profile PDF. It is read for this import and is not saved by the server.</p>
+            <label class="file-button" for="linkedin-pdf">Add LinkedIn PDF</label>
+            <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
+          </details>
+        </div>
+        <details id="profile-details" class="profile-details">
+          <summary>Review or edit imported details</summary>
+          <div class="profile-fields">
+            <label>Name <input name="name" placeholder="Your name"></label>
+            <label>City and region <input name="location" placeholder="Your city, region, country" required></label>
+            <label>Education <input name="education" placeholder="Your program and school"></label>
+            <label>Roles to explore <textarea name="targetRoles" rows="2" placeholder="IT support, payments analyst, customer success" required></textarea></label>
+            <label>Verified skills <textarea name="skills" rows="2" placeholder="Python, customer service, payments"></textarea></label>
+            <label>Imported profile details <textarea name="profileText" rows="4" placeholder="Headline, About, experience, languages and certifications"></textarea></label>
+            <button type="submit" class="secondary">Save profile to my account</button>
+          </div>
+        </details>
+      </form>
+      <p id="import-status" role="status"></p>
+    </details>
+
+    <details class="manual panel">
+      <summary><span class="tool-title">Search a specific role</span><span class="tool-subtitle">Optional</span></summary>
+      <form id="manual-form">
+        <label>Role or skills <input name="query" placeholder="e.g. IT support intern" required></label>
+        <label>Location <input name="location" placeholder="City, region, country" required></label>
+        <label>Posted within
+          <select name="days">
+            <option value="all" selected>Any posting date</option>
+            <option value="1">24 hours</option><option value="7">7 days</option>
+            <option value="14">14 days</option><option value="30">30 days</option>
+          </select>
+        </label>
+        <label>Job sites
+          <select name="source">
+            <option value="all">LinkedIn + other job sites</option>
+            <option value="linkedin">LinkedIn only</option>
+            <option value="other">Other job sites only</option>
+          </select>
+        </label>
+        <button type="submit">Search jobs</button>
+      </form>
+    </details>
+    </div>
+
+    <div class="workspace">
+      <section class="results-area" aria-labelledby="results-title">
+        <div class="results-heading">
+          <div><h2 id="results-title">Opportunities</h2><p id="scan-summary" role="status">Choose a term to get started.</p></div>
+          <label class="sort" id="sort-wrap" hidden>Sort by
+            <select id="sort">
+              <option value="recommended">Recommended</option><option value="newest">Newest</option>
+              <option value="fit">Résumé fit</option><option value="company">Company A–Z</option>
+            </select>
+          </label>
+        </div>
+        <div id="filters" class="filters" hidden>
+          <label>Filter results <input id="filter" type="search" placeholder="Company, role or city"></label>
+          <label>Career path <select id="path"><option value="">All career paths</option></select></label>
+          <label>Requirements
+            <select id="fit">
+              <option value="">All results</option><option value="term">Term confirmed</option>
+              <option value="four">Four months confirmed</option><option value="review">Needs review</option>
+            </select>
+          </label>
+        </div>
+        <div id="results" class="results">
+          <div class="empty panel"><strong>Find openings for your work term</strong><p>Search across posting dates, or choose a shorter window for newer jobs.</p></div>
+        </div>
+      </section>
+      <aside class="context" aria-label="Search context">
+        <section class="panel context-card">
+          <h2>Your profile</h2>
+          <strong id="profile-name">Saved résumé</strong>
+          <p id="profile-note">Loading profile…</p>
+          <a id="profile-link" target="_blank" rel="noopener noreferrer" hidden>LinkedIn profile ↗</a>
+        </section>
+        <details class="panel context-card source-details">
+          <summary>Search sources</summary>
+          <ul id="providers"><li>Checking connectors…</li></ul>
+        </details>
+        <section class="panel context-card" id="employer-panel" hidden>
+          <h2>Companies in these results</h2>
+          <div id="employers"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

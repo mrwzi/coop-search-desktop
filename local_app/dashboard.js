@@ -1,0 +1,631 @@
+const get = id => document.getElementById(id);
+const results = get("results");
+const matchForm = get("match-form");
+const manualForm = get("manual-form");
+const term = get("term");
+const filters = [get("filter"), get("path"), get("fit"), get("sort")];
+let jobs = [];
+let busy = false;
+let searchLabel = "";
+let activeTermLabel = null;
+const profileForm = get("profile-form");
+const profileKey = "coop-search-profile-v2";
+let activeProfile = null;
+let signedInAccount = null;
+let localMode = false;
+let seenPostings = new Set();
+let browserProfile = null;
+let recoveryNext = "app";
+try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
+if (!browserProfile) {
+  try {
+    const previous = JSON.parse(localStorage.getItem("coop-search-profile-v1") || "null");
+    if (previous?.name && previous?.location && previous?.targetRoles && previous?.profileText?.length > 100) browserProfile = previous;
+  } catch {}
+}
+
+for (const input of document.querySelectorAll('input[type="password"]')) {
+  const wrapper = document.createElement("span");
+  wrapper.className = "password-field";
+  input.before(wrapper);
+  wrapper.append(input);
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "password-toggle";
+  toggle.textContent = "Show";
+  toggle.setAttribute("aria-label", "Show password");
+  toggle.addEventListener("click", () => {
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    toggle.textContent = visible ? "Hide" : "Show";
+    toggle.setAttribute("aria-label", `${visible ? "Hide" : "Show"} password`);
+    input.focus();
+  });
+  wrapper.append(toggle);
+}
+
+function readProfile() {
+  const form = new FormData(profileForm);
+  return Object.fromEntries(form.entries());
+}
+
+async function saveProfile() {
+  if (!signedInAccount) throw new Error("Open the local engine before saving your profile.");
+  const saved = await request("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readProfile()) });
+  activeProfile = saved.profile;
+  browserProfile = null;
+  localStorage.removeItem(profileKey);
+  localStorage.removeItem("coop-search-profile-v1");
+  get("browser-profile-migration").hidden = true;
+  seenPostings = new Set();
+  get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
+  get("profile-name").textContent = activeProfile.name || "Your profile";
+  manualForm.elements.namedItem("location").value = activeProfile.location || "";
+  const roleCount = Array.isArray(activeProfile.targetRoles) ? activeProfile.targetRoles.length : activeProfile.targetRoles.split(/[,\n;]+/).filter(Boolean).length;
+  get("profile-note").textContent = `Searching across ${roleCount} career paths near ${activeProfile.location}.`;
+  const link = externalUrl(activeProfile.linkedinUrl);
+  get("profile-link").hidden = !link;
+  if (link) get("profile-link").href = link;
+}
+
+profileForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    await saveProfile();
+    get("import-status").textContent = "Profile saved. Job matches will use your updated details.";
+    get("profile-details").open = false;
+  } catch (error) { get("import-status").textContent = error.message; }
+});
+
+function applyImportedProfile(profile) {
+  for (const key of ["linkedinUrl", "name", "location", "education", "skills", "targetRoles", "profileText"]) {
+    const field = profileForm.elements.namedItem(key);
+    if (field && profile[key]) field.value = Array.isArray(profile[key]) ? profile[key].join(", ") : profile[key];
+  }
+}
+
+function clearImportedDetails() {
+  for (const key of ["name", "location", "education", "skills", "targetRoles", "profileText"]) {
+    profileForm.elements.namedItem(key).value = "";
+  }
+}
+
+async function importLinkedIn() {
+  const url = profileForm.elements.namedItem("linkedinUrl").value;
+  const button = get("import-linkedin");
+  button.disabled = true;
+  get("import-status").textContent = "Reading LinkedIn profile…";
+  get("pdf-fallback").hidden = true;
+  try {
+    const data = await request("/api/linkedin-import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    if (activeProfile?.linkedinUrl !== data.profile?.linkedinUrl) clearImportedDetails();
+    applyImportedProfile(data.profile || {});
+    if (data.complete) {
+      await saveProfile();
+      get("import-status").textContent = `Loaded ${activeProfile.name ? `${activeProfile.name}'s` : "your"} saved profile${data.updated ? ` (${new Date(data.updated).toLocaleDateString()})` : ""}. Review it after changing LinkedIn; the link does not sync automatically.`;
+    } else {
+      get("pdf-fallback").hidden = false;
+      get("import-status").textContent = data.message;
+    }
+  } catch (error) { get("import-status").textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+get("import-linkedin").addEventListener("click", importLinkedIn);
+profileForm.elements.namedItem("linkedinUrl").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); importLinkedIn(); }
+});
+
+get("import-text").addEventListener("click", async () => {
+  const button = get("import-text");
+  button.disabled = true;
+  get("import-status").textContent = "Reading the profile details you pasted…";
+  try {
+    const data = await request("/api/profile-text-import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
+    });
+    clearImportedDetails();
+    applyImportedProfile(data.profile);
+    get("profile-details").open = true;
+    if (data.complete) {
+      await saveProfile();
+      get("pdf-fallback").hidden = true;
+      get("import-status").textContent = "Profile imported. Review the details below before searching; you can edit anything that looks wrong.";
+    } else {
+      get("import-status").textContent = data.message;
+    }
+  } catch (error) { get("import-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+
+get("linkedin-pdf").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const form = new FormData();
+  form.set("file", file);
+  form.set("linkedinUrl", profileForm.elements.namedItem("linkedinUrl").value);
+  get("import-status").textContent = "Reading your LinkedIn PDF…";
+  try {
+    const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
+    applyImportedProfile(data.profile);
+    if (!data.profile.location || !data.profile.targetRoles?.length) {
+      get("profile-details").open = true;
+      get("import-status").textContent = "Some details could not be identified. Review the highlighted fields and save.";
+      return;
+    }
+    await saveProfile();
+    get("pdf-fallback").hidden = true;
+    get("import-status").textContent = `Imported ${activeProfile.name || "your profile"}, education, skills and experience. Job matching is ready.`;
+  } catch (error) { get("import-status").textContent = error.message; }
+  finally { event.target.value = ""; }
+});
+
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]
+);
+
+function externalUrl(value) {
+  if (typeof value !== "string" || !/^https?:\/\//i.test(value)) return null;
+  try {
+    const link = new URL(value);
+    if (link.origin === location.origin || link.username || link.password ||
+      /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(link.hostname)) return null;
+    return link.href;
+  } catch {
+    return null;
+  }
+}
+
+async function request(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "The engine could not complete this request.");
+  return data;
+}
+
+function empty(title, description, error = false) {
+  results.innerHTML = `<div class="empty panel${error ? " error" : ""}">
+    <strong>${escapeHtml(title)}</strong><p>${escapeHtml(description)}</p></div>`;
+}
+
+function list(title, items = []) {
+  return items.length
+    ? `<h4>${escapeHtml(title)}</h4><ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+    : "";
+}
+
+function jobCard(job) {
+  const match = job.match;
+  const href = externalUrl(job.postingUrl);
+  const checks = [...(match?.gaps || []), ...(match?.flags || [])];
+  const hiring = match?.hiring || {};
+  const hiringDetails = [
+    hiring.positionsAvailable ? `${hiring.positionsAvailable} position${hiring.positionsAvailable === 1 ? "" : "s"} advertised` : "",
+    hiring.applicationDeadline ? `Application deadline listed: ${hiring.applicationDeadline}` : "",
+    hiring.salary ? `Pay: ${hiring.salary}` : "",
+  ].filter(Boolean);
+  const hasDetails = match && (match.fullDetail || match.reasons?.length || checks.length);
+  const scoreClass = match?.score >= 75 ? "score-strong" : match?.score >= 60 ? "score-good" : "score-review";
+  return `<article class="job panel">
+    <div class="job-top">
+      <div class="job-main">
+        <p class="job-source">${escapeHtml(job.sourcePortal || "Job listing")} <span aria-hidden="true">/</span> ${escapeHtml(job.careerPath || "General student roles")}</p>
+        <h3>${escapeHtml(job.title)}</h3>
+        <p class="job-meta">${escapeHtml(job.company || "Company unlisted")}</p>
+        <p class="job-location">${escapeHtml([job.location || "Location unlisted", job.date ? "Posted " + job.date : "Date unlisted"].filter(Boolean).join(" · "))}</p>
+        <div class="tags">
+          ${job.isNew ? '<span class="tag good">Newly found</span>' : ""}
+          ${job.isOlder ? '<span class="tag warn">Older posting · check if open</span>' : ""}
+          ${match?.fullDetail ? '<span class="tag good">Description reviewed</span>' : match ? '<span class="tag warn">Preview only</span>' : ""}
+          ${match?.targetTermMatch ? '<span class="tag good">Selected term</span>' : ""}
+          ${match?.flags?.some(flag => flag.startsWith("Start term needs")) ? '<span class="tag warn">Term to confirm</span>' : ""}
+          ${match?.duration === "four-month" ? '<span class="tag good">Four-month option</span>' : ""}
+          ${hiring.positionsAvailable ? `<span class="tag">${escapeHtml(hiring.positionsAvailable)} opening${hiring.positionsAvailable === 1 ? "" : "s"} advertised</span>` : ""}
+          ${hiring.applicationDeadline ? `<span class="tag warn">Deadline: ${escapeHtml(hiring.applicationDeadline)}</span>` : ""}
+          ${match?.eligibilityVerdict === "FAIL" ? '<span class="tag warn">Eligibility mismatch</span>' :
+            match?.eligibilityVerdict === "FLAG" ? '<span class="tag warn">Eligibility check</span>' : ""}
+        </div>
+      </div>
+      ${match ? `<div class="fit-score ${scoreClass}"><strong>${escapeHtml(match.score)}%</strong><span>Estimated fit</span></div>` : ""}
+    </div>
+    <div class="job-bottom">
+      ${hasDetails ? `<details>
+        <summary>${match.fullDetail ? "Why this match" : "Preliminary match"}</summary>
+        ${list("Hiring details", hiringDetails)}
+        ${list("Profile match", match.reasons)}
+        ${list("What to verify", checks)}
+        ${list("From the posting", match.requirements)}
+      </details>` : ""}
+      ${href ? `<a class="posting" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${job.linkKind === "listing" ? "View on FreeHire" : "View posting"} <span aria-hidden="true">↗</span></a>` :
+        '<span class="no-link">Posting link unavailable</span>'}
+    </div>
+  </article>`;
+}
+
+function render() {
+  if (busy || !jobs.length) return;
+  const query = get("filter").value.trim().toLowerCase();
+  const path = get("path").value;
+  const fit = get("fit").value;
+  const shown = jobs.filter(job => {
+    const match = job.match;
+    const text = [job.title, job.company, job.location].join(" ").toLowerCase();
+    return (!activeTermLabel || get("include-unconfirmed").checked || match?.targetTermMatch)
+      && (!query || text.includes(query)) && (!path || job.careerPath === path)
+      && (fit !== "term" || match?.targetTermMatch)
+      && (fit !== "four" || match?.duration === "four-month")
+      && (fit !== "review" || (match && (!match.fullDetail || match.flags?.length || match.gaps?.length)));
+  });
+  const byDate = (a, b) => (b.date || "").localeCompare(a.date || "");
+  const byScore = (a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1);
+  const sorts = {
+    newest: (a, b) => byDate(a, b) || byScore(a, b),
+    fit: (a, b) => byScore(a, b) || byDate(a, b),
+    company: (a, b) => (a.company || "").localeCompare(b.company || "") || byScore(a, b),
+  };
+  if (sorts[get("sort").value]) shown.sort(sorts[get("sort").value]);
+  get("scan-summary").textContent = `${shown.length} of ${jobs.length} results · ${searchLabel}`;
+  get("employer-panel").hidden = !shown.length;
+  get("filters").hidden = !shown.length;
+  get("sort-wrap").hidden = !shown.length;
+  if (shown.length) results.innerHTML = shown.map(jobCard).join("");
+  else if (activeTermLabel && !get("include-unconfirmed").checked && !jobs.some(job => job.match?.targetTermMatch)) {
+    empty(`No confirmed ${activeTermLabel} jobs found`, `${jobs.length} other listings do not confirm this work term. Select “Include jobs that do not confirm this term” above to review them as possibilities.`);
+  } else empty("No results match these filters", "Try clearing a filter or searching a different career path.");
+}
+
+function configureResults() {
+  const pathSelect = get("path");
+  const paths = [...new Set(jobs.map(job => job.careerPath).filter(Boolean))].sort();
+  pathSelect.replaceChildren(new Option("All career paths", ""));
+  for (const path of paths) pathSelect.add(new Option(path, path));
+  pathSelect.disabled = !paths.length;
+  get("fit").disabled = !jobs.some(job => job.match);
+  get("fit").value = "";
+  get("filter").value = "";
+  get("filters").hidden = !jobs.length;
+  get("sort-wrap").hidden = !jobs.length;
+  const employers = new Map();
+  for (const { company } of jobs) if (company) employers.set(company, (employers.get(company) || 0) + 1);
+  const employerList = get("employers");
+  employerList.replaceChildren();
+  for (const [company, count] of [...employers].slice(0, 8)) {
+    const button = document.createElement("button");
+    button.className = "employer";
+    const label = document.createElement("span");
+    label.textContent = company;
+    button.append(label, String(count));
+    button.addEventListener("click", () => {
+      get("filter").value = company;
+      get("path").value = "";
+      get("fit").value = "";
+      render();
+      get("filter").focus();
+    });
+    employerList.append(button);
+  }
+  get("employer-panel").hidden = !employers.size;
+}
+
+async function loadProviders() {
+  const { providers } = await request("/api/providers");
+  get("providers").replaceChildren(...providers.map(provider => {
+    const item = document.createElement("li");
+    const name = provider.name === "FreeHire" ? "Company listings via FreeHire" : provider.name;
+    item.textContent = `${name} · ${provider.status}`;
+    return item;
+  }));
+}
+
+async function search(form, path, params) {
+  if (busy) return;
+  busy = true;
+  const buttons = [matchForm, manualForm].map(item => item.querySelector("button"));
+  buttons.forEach(button => { button.disabled = true; });
+  const button = form.querySelector("button");
+  const buttonText = button.innerHTML;
+  button.textContent = "Searching…";
+  get("filters").hidden = true;
+  get("sort-wrap").hidden = true;
+  get("employer-panel").hidden = true;
+  results.setAttribute("aria-busy", "true");
+  get("scan-summary").textContent = "Checking live listings…";
+  empty("Searching for openings", "The engine is checking providers and reviewing the shortlist.");
+  try {
+    const options = path === "/api/match" && signedInAccount
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }
+      : path === "/api/match" && activeProfile
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: activeProfile }) }
+      : undefined;
+    const data = await request(path + "?" + params, options);
+    jobs = data.results || [];
+    activeTermLabel = data.meta?.targetTerm?.label || null;
+    for (const job of jobs) {
+      const postedAt = job.date && /^\d{4}-\d{2}-\d{2}/.test(job.date)
+        ? Date.parse(job.date.slice(0, 10) + "T00:00:00Z") : NaN;
+      const daysOld = Number.isFinite(postedAt) ? (Date.now() - postedAt) / 86400000 : NaN;
+      job.isOlder = Number.isFinite(daysOld) && daysOld > 30;
+      job.isRecent = Number.isFinite(daysOld) && daysOld <= 14;
+    }
+    if (path === "/api/match") {
+      const scope = signedInAccount?.id || activeProfile?.linkedinUrl || activeProfile?.name || "local-profile";
+      const seenKey = "coop-search-seen-v2:" + scope + ":" + (data.meta?.targetTerm?.key || "all-career-matches") + ":" + (data.meta?.sourceSelection || "all");
+      let previous = [];
+      const hasPreviousScan = localStorage.getItem(seenKey) !== null;
+      try { previous = JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch {}
+      seenPostings = new Set(previous);
+      for (const job of jobs) {
+        const key = job.sourcePortal + ":" + (job.id || job.postingUrl || job.company + ":" + job.title);
+        job.isNew = hasPreviousScan && !seenPostings.has(key) && job.isRecent;
+        seenPostings.add(key);
+      }
+      localStorage.setItem(seenKey, JSON.stringify([...seenPostings].slice(-2500)));
+    }
+    const termLabel = data.meta?.targetTerm?.label ?? (path === "/api/search" ? "Role search" : "Career matches (no term filter)");
+    const warning = Object.values(data.meta?.failures || {}).some(Boolean) ? " · Some provider searches failed" : "";
+    const screened = data.meta?.uniqueFound ? ` · ${data.meta.uniqueFound} listings screened` : "";
+    const detailed = data.meta?.detailedCount ? ` · ${data.meta.detailedCount} descriptions reviewed` : "";
+    const unknownDates = data.meta?.unknownDateCount ? ` · ${data.meta.unknownDateCount} dates unverified` : "";
+    const termCounts = data.meta?.targetTerm
+      ? ` · ${jobs.filter(job => job.match?.targetTermMatch).length} term confirmed, ${jobs.filter(job => !job.match?.targetTermMatch).length} to confirm`
+      : "";
+    const postingWindow = data.meta?.postingWindow === "all" ? "Any posting date"
+      : data.meta?.postingWindow === "1" ? "Last 24 hours"
+      : data.meta?.postingWindow ? `Last ${data.meta.postingWindow} days` : "";
+    const sourceCounts = data.meta?.sourceCounts || {};
+    const sourceChoice = data.meta?.sourceSelection === "linkedin" ? "LinkedIn only"
+      : data.meta?.sourceSelection === "other" ? "Other job sites only" : "All job sites";
+    const sourceSummary = ` · Sources: ${sourceCounts.LinkedIn || 0} LinkedIn, ${sourceCounts.FreeHire || 0} company listings${sourceCounts.AutoJob ? `, ${sourceCounts.AutoJob} AutoJob` : ""}`;
+    searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + ` · ${sourceChoice}` + termCounts + sourceSummary + screened + detailed + unknownDates + warning;
+    configureResults();
+    if (!jobs.length) {
+      get("scan-summary").textContent = searchLabel;
+      empty("No openings found", data.meta?.postingWindow === "1"
+        ? "No suitable postings in the last 24 hours. Try a wider date range."
+        : "No suitable postings in this search. Try another term or a specific role.");
+    }
+  } catch (error) {
+    jobs = [];
+    activeTermLabel = null;
+    get("scan-summary").textContent = "Search interrupted";
+    empty("Could not complete the search", error.message, true);
+  } finally {
+    busy = false;
+    button.innerHTML = buttonText;
+    buttons.forEach(item => { item.disabled = false; });
+    results.removeAttribute("aria-busy");
+    render();
+    loadProviders().catch(() => {});
+  }
+}
+
+matchForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  try { await refreshTerms(); }
+  catch { get("term-status").textContent = "Could not update the work terms. Try again."; return; }
+  const params = new URLSearchParams();
+  if (term.value) params.set("term", term.value);
+  params.set("days", get("window").value);
+  params.set("source", get("source").value);
+  search(matchForm, "/api/match", params);
+});
+manualForm.addEventListener("submit", event => {
+  event.preventDefault();
+  search(manualForm, "/api/search", new URLSearchParams(new FormData(manualForm)));
+});
+filters.forEach(filter => filter.addEventListener("input", render));
+get("include-unconfirmed").addEventListener("change", render);
+term.addEventListener("change", () => {
+  get("include-unconfirmed").checked = false;
+  get("include-unconfirmed-wrap").hidden = !term.value;
+});
+
+request("/api/health").then(() => {
+  get("connection").textContent = "Job search ready";
+  get("connection").dataset.ready = "true";
+}).catch(() => { get("connection").textContent = "Engine unavailable"; });
+let termRefresh = null;
+function refreshTerms() {
+  if (termRefresh) return termRefresh;
+  termRefresh = request("/api/terms").then(terms => {
+    if (!Array.isArray(terms) || !terms.length) throw new Error("No upcoming work terms available.");
+    const previous = term.value;
+    const choices = terms.map((item, index) => {
+      const months = item.months.replace(/\s20\d{2}$/, "")
+        .replace("January–April", "Jan–Apr")
+        .replace("May–August", "May–Aug")
+        .replace("September–December", "Sep–Dec");
+      return new Option(`${item.label} · ${months}${index === 0 ? " (next)" : ""}`, item.key);
+    });
+    choices.push(new Option("Explore roles (no term filter)", ""));
+    term.replaceChildren(...choices);
+    const stillAvailable = previous === "" || terms.some(item => item.key === previous);
+    term.value = stillAvailable ? previous : terms[0].key;
+    get("include-unconfirmed-wrap").hidden = !term.value;
+    get("term-status").textContent = !stillAvailable && previous !== "next"
+      ? "The selected term ended. The next upcoming term is now selected."
+      : "Only upcoming terms appear here. Jobs without a confirmed term are hidden unless you include them.";
+  }).finally(() => { termRefresh = null; });
+  return termRefresh;
+}
+refreshTerms().catch(() => { get("term-status").textContent = "Work terms could not load. Try refreshing the page."; });
+window.addEventListener("focus", () => { refreshTerms().catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshTerms().catch(() => {}); });
+setInterval(() => { if (!document.hidden) refreshTerms().catch(() => {}); }, 60 * 60 * 1000);
+function showAuth(mode = "login") {
+  get("app").hidden = true;
+  get("recovery-code-screen").hidden = true;
+  get("auth-screen").hidden = false;
+  get("account-button").hidden = true;
+  for (const name of ["login", "signup", "recovery"]) get(`${name}-form`).hidden = name !== mode;
+  get("show-login").classList.toggle("selected", mode === "login");
+  get("show-signup").classList.toggle("selected", mode === "signup");
+  get("auth-status").textContent = "";
+  for (const input of document.querySelectorAll('.password-field input')) {
+    input.value = "";
+    input.type = "password";
+    const toggle = input.parentElement.querySelector(".password-toggle");
+    toggle.textContent = "Show";
+    toggle.setAttribute("aria-label", "Show password");
+  }
+}
+function showApp() {
+  get("auth-screen").hidden = true;
+  get("recovery-code-screen").hidden = true;
+  get("app").hidden = false;
+  get("account-button").hidden = localMode;
+  get("account-button").textContent = "Account";
+  get("account-panel").hidden = localMode;
+  get("account-email").textContent = signedInAccount.email;
+  loadProviders().catch(() => { get("providers").textContent = "Source status unavailable."; });
+}
+async function loadAccountProfile() {
+  activeProfile = null;
+  get("browser-profile-migration").hidden = true;
+  get("profile-details").open = false;
+  get("import-status").textContent = "";
+  for (const key of ["linkedinUrl", "name", "location", "education", "skills", "targetRoles", "profileText"]) profileForm.elements.namedItem(key).value = "";
+  const profile = await request("/api/profile");
+  if (profile.profileRequired) {
+    manualForm.elements.namedItem("location").value = "";
+    get("profile-name").textContent = "Your profile";
+    get("profile-note").textContent = "Add your LinkedIn link and career interests to start matching.";
+    get("profile-state").textContent = "Set up your profile";
+    get("profile-link").hidden = true;
+    get("profile-setup").open = true;
+    if (browserProfile?.location && browserProfile?.targetRoles) {
+      applyImportedProfile(browserProfile);
+      manualForm.elements.namedItem("location").value = browserProfile.location;
+      get("profile-details").open = true;
+      get("browser-profile-migration").hidden = false;
+      get("profile-note").textContent = localMode ? "A profile is ready to save on this computer." : "A profile is ready to save to your account.";
+      get("import-status").textContent = localMode ? "Review the details, then save this profile on this computer." : "Review the details, then save this profile to your account.";
+    }
+  } else {
+    applyImportedProfile(profile);
+    activeProfile = profile;
+    manualForm.elements.namedItem("location").value = profile.location || "";
+    get("profile-name").textContent = profile.name || "Your profile";
+    get("profile-note").textContent = `${localMode ? "Saved on this computer" : "Saved to your account"} · ${profile.targetRoles?.length || 0} career paths`;
+    get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
+    const link = externalUrl(profile.linkedinUrl);
+    get("profile-link").hidden = !link;
+    if (link) get("profile-link").href = link;
+  }
+  showApp();
+}
+
+get("show-login").addEventListener("click", () => showAuth("login"));
+get("show-signup").addEventListener("click", () => showAuth("signup"));
+get("show-recovery").addEventListener("click", () => showAuth("recovery"));
+get("back-to-login").addEventListener("click", () => showAuth("login"));
+get("account-button").addEventListener("click", () => {
+  get("account-panel").open = !get("account-panel").open;
+  get("account-panel").scrollIntoView({ behavior: "smooth" });
+});
+get("save-browser-profile").addEventListener("click", async () => {
+  const button = get("save-browser-profile");
+  button.disabled = true;
+  try {
+    await saveProfile();
+    get("import-status").textContent = "Your profile is saved to your account. It will be here when you sign in again.";
+    get("profile-details").open = false;
+  } catch (error) { get("import-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+
+get("signup-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  if (form.get("password") !== form.get("confirm")) { get("auth-status").textContent = "Passwords do not match."; return; }
+  try {
+    const data = await request("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(form)) });
+    signedInAccount = data.account;
+    get("auth-screen").hidden = true;
+    recoveryNext = "app";
+    get("recovery-title").textContent = "Your account is ready";
+    get("recovery-explanation").textContent = "Your account was created and you are signed in. Save this recovery code somewhere private. It is shown only once.";
+    get("recovery-done").textContent = "Continue to my job search";
+    get("recovery-code").textContent = data.recoveryCode;
+    get("recovery-code-screen").hidden = false;
+  } catch (error) { get("auth-status").textContent = error.message; }
+});
+get("recovery-done").addEventListener("click", async () => {
+  get("recovery-code").textContent = "";
+  if (recoveryNext === "login") { showAuth("login"); get("auth-status").textContent = "Password reset. Sign in with your new password."; return; }
+  try { await loadAccountProfile(); } catch (error) { showAuth(); get("auth-status").textContent = error.message; }
+});
+get("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    const data = await request("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))) });
+    signedInAccount = data.account;
+    await loadAccountProfile();
+  } catch (error) { get("auth-status").textContent = error.message; }
+});
+get("recovery-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    const data = await request("/api/auth/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))) });
+    recoveryNext = "login";
+    get("auth-screen").hidden = true;
+    get("recovery-title").textContent = "Your password was reset";
+    get("recovery-explanation").textContent = "Save this new recovery code somewhere private. Your previous code no longer works. It is shown only once.";
+    get("recovery-done").textContent = "Continue to sign in";
+    get("recovery-code").textContent = data.recoveryCode;
+    get("recovery-code-screen").hidden = false;
+  } catch (error) { get("auth-status").textContent = error.message; }
+});
+get("logout-button").addEventListener("click", async () => {
+  try { await request("/api/auth/logout", { method: "POST" }); signedInAccount = null; activeProfile = null; showAuth(); }
+  catch (error) { get("account-status").textContent = error.message; }
+});
+get("password-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    await request("/api/auth/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))) });
+    signedInAccount = null; activeProfile = null; showAuth();
+    get("auth-status").textContent = "Password changed. Sign in again.";
+  } catch (error) { get("account-status").textContent = error.message; }
+});
+get("rotate-code-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  try {
+    const data = await request("/api/auth/recovery-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+    form.reset();
+    get("app").hidden = true;
+    recoveryNext = "app";
+    get("recovery-title").textContent = "Your new recovery code";
+    get("recovery-explanation").textContent = "Save this new recovery code somewhere private. Your previous code no longer works. It is shown only once.";
+    get("recovery-done").textContent = "Continue to my job search";
+    get("recovery-code").textContent = data.recoveryCode;
+    get("recovery-code-screen").hidden = false;
+  } catch (error) { get("account-status").textContent = error.message; }
+});
+get("delete-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!confirm("Permanently delete your account and saved profile?")) return;
+  try {
+    await request("/api/auth/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))) });
+    signedInAccount = null; activeProfile = null; showAuth("signup");
+    get("auth-status").textContent = "Your account and profile were deleted.";
+  } catch (error) { get("account-status").textContent = error.message; }
+});
+
+request("/api/auth/me").then(async ({ account, localMode: isLocal }) => {
+  localMode = Boolean(isLocal);
+  if (localMode) {
+    get("browser-profile-migration").querySelector("strong").textContent = "Use your saved profile";
+    get("browser-profile-migration").querySelector("p").textContent = "We found a profile in this browser. Review it, then save it on this computer.";
+    get("save-browser-profile").textContent = "Save profile on this computer";
+    profileForm.querySelector('button[type="submit"]').textContent = "Save profile on this computer";
+  }
+  signedInAccount = account;
+  if (account) await loadAccountProfile();
+  else showAuth();
+}).catch(() => { showAuth(); get("auth-status").textContent = "The engine could not load. Refresh and try again."; });

@@ -1,0 +1,18 @@
+# Co-op Search — local desktop edition
+
+Search public job listings and compare them with a profile you save on your own computer. No account or cloud server is needed. Internet access is required for live searches.
+
+## Start
+
+1. Install [Bun](https://bun.sh/docs/installation) once. It supports current Windows, macOS, and Linux on x64 and ARM64; check its documented OS and CPU requirements.
+2. Download or clone this repository. On Windows, double-click `start-windows.cmd`. On macOS or Linux, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
+3. Open http://127.0.0.1:3210 if the browser did not open automatically. Keep the launcher window open while using the app.
+4. Add your LinkedIn link and review the imported details. LinkedIn may provide only a public preview; you can paste profile text or upload a LinkedIn PDF. Save your profile locally.
+
+Your profile is stored in `local_app/data/profile.sqlite` on **your computer**. It is never committed to Git. Back up this file if you want to keep your profile. The app listens on loopback only. No automatic applications are submitted.
+
+The built-in ranking is rule based; it does not include a hosted AI model or AutoJob. The public LinkedIn and FreeHire sources can change or limit access, and results must be checked at the employer posting. The portal adapter code comes from [community-portals](https://github.com/ai-job-search-dev/community-portals) under the included MIT notice. See `LICENSE` for the upstream project license.
+
+## Verify
+
+From this folder run `cd local_app && bun install --frozen-lockfile && bun test`.

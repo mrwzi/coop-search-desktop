@@ -1,0 +1,12 @@
+{
+  "name": "coop-search",
+  "private": true,
+  "scripts": {
+    "start": "bun run server.ts",
+    "test": "bun test",
+    "export:public": "bun run export-public.ts"
+  },
+  "dependencies": {
+    "unpdf": "^2.2.3"
+  }
+}
