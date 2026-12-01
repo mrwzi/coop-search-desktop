@@ -14,7 +14,8 @@ if not exist "local_app\node_modules\unpdf" (
 )
 set "JOB_ENGINE_LOCAL=1"
 set "JOB_ENGINE_HOST=127.0.0.1"
-start "" /min powershell -NoProfile -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:3210'"
+set "JOB_ENGINE_PORT=3211"
+start "" /min powershell -NoProfile -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:3211'"
 echo Co-op Search runs while this window stays open. Press Ctrl+C to stop.
 bun run local_app/server.ts
 pause
