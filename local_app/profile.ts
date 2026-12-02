@@ -52,6 +52,34 @@ export function suggestedSkills(text: string) {
   return searchableSkills.filter(skill => new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
 }
 
+export function postingSkillRequirements(text: string) {
+  const required = new Set<string>();
+  const preferred = new Set<string>();
+  const optionalCue = /\b(?:preferred|an? asset|bonus|nice to have|a plus|ideally|desirable)\b/i;
+  const requiredCue = /\b(?:required|must(?: have)?|essential|minimum qualifications?|you need|proficien(?:t|cy) (?:in|with)|experience(?:d)? (?:in|with|using)?|knowledge of|strong skills? in)\b/i;
+  for (const skill of searchableSkills) {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const matcher = new RegExp(`\\b${escaped}\\b`, "ig");
+    for (const match of text.matchAll(matcher)) {
+      const index = match.index || 0;
+      const boundaries = ["\n", ";", ".", "!", "?"].map(separator => ({
+        before: text.lastIndexOf(separator, index - 1),
+        after: text.indexOf(separator, index + match[0].length),
+      }));
+      const start = Math.max(0, ...boundaries.map(boundary => boundary.before + 1));
+      const ends = boundaries.map(boundary => boundary.after).filter(position => position >= 0);
+      const end = ends.length ? Math.min(...ends) : text.length;
+      const nearby = text.slice(start, end);
+      if (optionalCue.test(nearby)) preferred.add(skill);
+      else if (requiredCue.test(nearby)) required.add(skill);
+    }
+  }
+  for (const skill of required) preferred.delete(skill);
+  const byOccurrence = (skills: Set<string>) => [...skills].sort((left, right) =>
+    text.toLowerCase().indexOf(left.toLowerCase()) - text.toLowerCase().indexOf(right.toLowerCase()));
+  return { required: byOccurrence(required), preferred: byOccurrence(preferred) };
+}
+
 export function profileQueries(profile: SearchProfile) {
   return profile.targetRoles.slice(0, 10).flatMap(role => {
     const name = role.replace(/\b(?:co[ -]?op|intern(?:ship)?|student)\b/gi, "").trim();

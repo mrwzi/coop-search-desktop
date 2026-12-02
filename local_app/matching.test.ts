@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { alignedTargetRoles, hasCountry, isKnownPostingDate, isRecentPosting, missingRequiredGraduateDegree, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
-import { normalizeProfile, profileEvidence } from "./profile.ts";
+import { normalizeProfile, postingSkillRequirements, profileEvidence } from "./profile.ts";
 
 test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Treasury & Payment Solutions Strategy Internship", ["payments analyst"])).toEqual(["payments analyst"]);
@@ -38,6 +38,12 @@ test("matches skill phrases and aliases without substring false positives", () =
   const profile = normalizeProfile({ skills: ["IT support", "JavaScript", "Power BI", "API"] });
   expect(profileEvidence(profile, "Technical support includes JavaScript, PowerBI and API integrations.")).toEqual(["IT support", "JavaScript", "Power BI", "API"]);
   expect(profileEvidence(profile, "This role is a rapid route to building a nice site.")).toEqual([]);
+});
+
+test("separates explicitly required skills from preferred skills", () => {
+  expect(postingSkillRequirements("Excel and SQL are required. Power BI is preferred.")).toEqual({
+    required: ["Excel", "SQL"], preferred: ["Power BI"],
+  });
 });
 
 test("a named summer role conflicts with a winter search even without a year", () => {

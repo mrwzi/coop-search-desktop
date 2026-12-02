@@ -39,3 +39,15 @@ test("caps unrelated roles and marks uncertain dates and requirements for review
   expect(unrelated.targetTermMatch).toBe(false);
   expect(unrelated.flags).toContain("Start term needs confirmation");
 });
+
+test("scores required-skill coverage and calls out missing profile evidence", () => {
+  const partialProfile = normalizeProfile({ ...profile, skills: ["Excel"], profileText: "Operations assistant with Excel reporting experience." });
+  const match = evaluateJob({
+    title: "Business Analyst Co-op, Winter 2027",
+    location: "Waterloo, Ontario, Canada",
+    description: "Four-month work term January to April 2027. Excel and SQL are required. Power BI is preferred.",
+  }, true, term(), partialProfile);
+
+  expect(match.dimensions.skills).toBe(50);
+  expect(match.gaps).toContain("Required skill not found in saved profile: SQL");
+});

@@ -1,5 +1,5 @@
 import { postingFacts, studentTitle, workTermDuration } from "./posting.ts";
-import { profileEvidence, type SearchProfile } from "./profile.ts";
+import { postingSkillRequirements, profileEvidence, type SearchProfile } from "./profile.ts";
 import { alignedTargetRoles, missingRequiredGraduateDegree, missingRequiredTechnicalProgram, roleRelevanceScore } from "./matching.ts";
 import { academicTerms, termEvidence } from "./terms.ts";
 import { applyMatchCaps, skillCoverageScore, weightedMatchScore } from "./scoring.ts";
@@ -33,6 +33,11 @@ export function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnTyp
   if (studentRole) matched.push("Student-level opportunity");
   const description = String(job.description || "");
   const hiring = postingFacts(description);
+  const postingSkills = postingSkillRequirements(description);
+  const matchedRequiredSkills = postingSkills.required.filter(skill => evidence.some(item => item.toLowerCase() === skill.toLowerCase()));
+  for (const skill of postingSkills.required.filter(item => !matchedRequiredSkills.includes(item))) {
+    gaps.push(`Required skill not found in saved profile: ${skill}`);
+  }
   const schedule = description.split(/\n+/).filter(line =>
     /\b(?:work term|start(?:ing| date|s)?|internship|co[\s-]?op|placement|available)\b/i.test(line)
     && !/\b(?:graduate|graduation|application deadline|apply by)\b/i.test(line)
@@ -105,7 +110,9 @@ export function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnTyp
   const eligibilityScore = eligibilityVerdict === "PASS" ? 100 : eligibilityVerdict === "FLAG" ? 55 : 0;
   const dimensions = {
     role: roleMatch ? roleRelevanceScore(titleText, profile.targetRoles) : 0,
-    skills: skillCoverageScore(evidence, profile.skills.length || evidence.length),
+    skills: postingSkills.required.length
+      ? Math.round(matchedRequiredSkills.length * 100 / postingSkills.required.length)
+      : skillCoverageScore(evidence, profile.skills.length || evidence.length),
     experience: Math.min(100, 35 + experienceEvidence * 16),
     timing: termScore,
     location: locationScore,
