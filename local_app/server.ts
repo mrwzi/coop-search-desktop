@@ -226,7 +226,7 @@ const server = Bun.serve({
       try {
         const profile = savedProfile()?.profile;
         if (!profile) return json({ error: "Add your career interests and profile before searching." }, 400);
-        const baseTerms = [...new Set(profileQueries(profile))].slice(0, 20);
+        const baseTerms = [...new Set(profileQueries(profile))].slice(0, 12);
         const requestedTerm = url.searchParams.get("term");
         const availableTerms = academicTerms();
         const targetTerm = requestedTerm === "next" ? availableTerms[0] : availableTerms.find(term => term.key === requestedTerm);
@@ -241,8 +241,10 @@ const server = Bun.serve({
         const forceFresh = requestedDays === "1" || url.searchParams.get("fresh") === "1";
         const age = forceFresh ? "1" : requestedDays;
         const termYear = targetTerm?.label.match(/\d{4}/)?.[0];
-        const termTerms = targetTerm ? [...targetTerm.queries.flatMap(query => [`${query} Co-op`, `${query} Intern`]), `${targetTerm.months.split("–")[0]} ${termYear} Intern`] : [];
-        const terms = [...baseTerms, ...termTerms];
+        const seasons = targetTerm?.label.startsWith("Spring / Summer") ? ["Spring", "Summer"]
+          : targetTerm ? [targetTerm.label.split(" ")[0]] : [];
+        const termTerms = seasons.flatMap(season => [`${season} ${termYear} co-op`, `${season} ${termYear} intern`]).slice(0, 4);
+        const terms = [...new Set([...baseTerms, ...termTerms])].slice(0, 16);
         const cacheKey = `${account.id}:${targetTerm?.key || "default"}:${age}:${source}:${Bun.hash(JSON.stringify(profile))}`;
         const cached = matchCache.get(cacheKey);
         if (!forceFresh && cached && Date.now() - cached.at < 15 * 60 * 1000) {

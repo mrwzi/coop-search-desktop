@@ -174,6 +174,13 @@ h2 { margin: 0; letter-spacing: -.035em; }
 .job details h4 { margin: 14px 0 4px; font-size: .84rem; }
 .job details ul { margin: 0; padding-left: 19px; color: var(--muted); font-size: .84rem; }
 .job details li + li { margin-top: 5px; }
+.match-factors { max-width: 540px; margin-top: 14px; }
+.match-factors h4 { margin: 14px 0 8px !important; }
+.match-factor { display: grid; grid-template-columns: minmax(115px, 1fr) minmax(100px, 2fr) 32px; align-items: center; gap: 10px; margin: 6px 0; color: var(--muted); font-size: .78rem; }
+.factor-track { height: 7px; overflow: hidden; border-radius: 99px; background: #e8eef1; }
+.factor-track i { display: block; height: 100%; border-radius: inherit; background: var(--teal); }
+.match-factor strong { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.match-factors p { margin: 8px 0 0; color: var(--muted); font-size: .74rem; }
 .posting { flex: 0 0 auto; min-height: 39px; padding: 8px 13px; font-size: .84rem; }
 .no-link { color: var(--muted); font-size: .84rem; }
 .empty { position: relative; display: grid; justify-items: center; padding: 45px 22px; text-align: center; }

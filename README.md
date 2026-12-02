@@ -5,16 +5,16 @@ Search public job listings and compare them with a profile you save on your own 
 ## Start
 
 1. Install [Bun](https://bun.sh/docs/installation) once. It supports current Windows, macOS, and Linux on x64 and ARM64; check its documented OS and CPU requirements.
-2. Download or clone this repository. On Windows, double-click `start-windows.cmd`. On macOS or Linux, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
+2. Download the latest GitHub release. On Windows, double-click `start-windows.cmd`. On Kubuntu or another Linux desktop, open a terminal in the extracted folder and run `bash install-linux.sh` once. Then open **Co-op Search** from the application menu, or run `~/.local/bin/coop-search`. On macOS, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
 3. Open http://127.0.0.1:3211 if the browser did not open automatically. Keep the launcher window open while using the app.
 4. Add your LinkedIn link and review the imported details. LinkedIn may provide only a public preview; you can paste profile text or upload a LinkedIn PDF. Save your profile locally.
 
-Your profile is stored in `local_app/data/profile.sqlite` on **your computer**. It is never committed to Git. Back up this file if you want to keep your profile. The app listens on loopback only. No automatic applications are submitted.
+Your profile is stored in `local_app/data/profile.sqlite` on **your computer**. The Linux installer stores it under `~/.local/share/coop-search-desktop/local_app/data/profile.sqlite`. It is never committed to Git. Back up this file if you want to keep your profile. The app listens on loopback only. No automatic applications are submitted.
 
-The built-in ranking is local and explainable; it does not call a hosted AI model or AutoJob. Its 0–100 score combines role relevance, verified-skill coverage, transferable experience signals, term timing, location, eligibility, and description completeness. Eligibility and missing-details checks cap the score when a posting needs review. The score compares evidence; it is **not** a probability of being hired, and missing evidence does not prove you lack a skill. A selected date window excludes listings without a reliable posting date; with “Any posting date,” undated listings remain visible and are labeled for review. Always verify requirements and application status on the employer posting.
+The built-in ranking is local and explainable; it does not call a hosted AI model or AutoJob. Its 0–100 score combines role relevance, verified required-skill coverage, transferable experience signals, term timing, location, eligibility, and description completeness. Result cards show the evidence by factor. Eligibility and missing-details checks cap the score when a posting needs review. The score compares evidence; it is **not** a probability of being hired, and missing evidence does not prove you lack a skill. A selected date window excludes listings without a reliable posting date; with “Any posting date,” undated listings remain visible and are labeled for review. Always verify requirements and application status on the employer posting.
 
 The public LinkedIn and FreeHire sources can change or limit access. The portal adapter code comes from [community-portals](https://github.com/ai-job-search-dev/community-portals) under the included MIT notice. See `LICENSE` for the upstream project license.
 
 ## Verify
 
-From this folder run `cd local_app && bun install --frozen-lockfile && bun test`.
+From this folder run `cd local_app && bun install --frozen-lockfile && bun test`. On Linux, also run `bash tests/linux-installer-smoke.sh` to verify the desktop-menu installer.

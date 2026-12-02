@@ -1,5 +1,8 @@
 name: Desktop tests
-on: [push, pull_request]
+on:
+  push:
+    branches: ["**"]
+  pull_request:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -13,3 +16,6 @@ jobs:
         working-directory: local_app
       - run: bun test
         working-directory: local_app
+      - name: Verify Linux desktop installer
+        if: runner.os == 'Linux'
+        run: bash tests/linux-installer-smoke.sh

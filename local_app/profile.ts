@@ -18,8 +18,39 @@ const searchableSkills = [
   "JavaScript", "Python", "React", "HTML", "SQL", "SQLite", "Excel", "Power BI",
   "customer service", "operations", "payments", "Stripe", "PayPal", "fintech",
   "business analysis", "market research", "IT support", "troubleshooting",
-  "automation", "API", "database", "sales", "finance", "economics",
+  "automation", "API", "database", "sales", "finance", "economics", "communication",
+  "project management", "project coordination", "process improvement", "reporting",
+  "data analysis", "research", "customer support", "stakeholder management", "CRM",
+  "PowerPoint", "Microsoft Office", "Google Workspace", "Agile", "quality assurance",
+  "technical support", "problem solving", "teamwork", "documentation", "requirements gathering",
 ];
+
+const skillAliases: Record<string, string[]> = {
+  javascript: ["javascript", "java script", "js"],
+  "power bi": ["power bi", "powerbi"],
+  payments: ["payment", "payments", "payment processing", "payments processing"],
+  "customer service": ["customer service", "client service", "customer support", "client support"],
+  "customer support": ["customer support", "client support", "customer service", "client service"],
+  "it support": ["it support", "technical support", "service desk", "help desk", "desktop support"],
+  "technical support": ["technical support", "it support", "service desk", "help desk", "desktop support"],
+  troubleshooting: ["troubleshooting", "troubleshoot", "issue diagnosis", "problem diagnosis"],
+  api: ["api", "apis", "application programming interface"],
+  crm: ["crm", "customer relationship management"],
+  "project management": ["project management", "project coordination", "project delivery"],
+  "process improvement": ["process improvement", "continuous improvement", "process optimization", "process optimisation"],
+  "data analysis": ["data analysis", "data analytics", "analyze data", "analyse data"],
+  "microsoft office": ["microsoft office", "ms office", "office 365", "microsoft 365"],
+  "problem solving": ["problem solving", "problem-solving", "troubleshooting", "issue resolution"],
+};
+
+const phrase = (value: string) => ` ${value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+function skillMatches(skill: string, text: string) {
+  const key = phrase(skill).trim();
+  const variants = skillAliases[key] || [skill];
+  const normalizedText = phrase(text);
+  return variants.some(variant => normalizedText.includes(phrase(variant)));
+}
 
 export function normalizeProfile(input: Record<string, unknown>): SearchProfile {
   const str = (key: string, max: number) => String(input[key] || "").trim().slice(0, max);
@@ -52,58 +83,43 @@ export function suggestedSkills(text: string) {
   return searchableSkills.filter(skill => new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
 }
 
-export function postingSkillRequirements(text: string) {
+export function profileQueries(profile: SearchProfile) {
+  return [...new Set(profile.targetRoles)].slice(0, 12).flatMap(role => {
+    const name = role.replace(/\b(?:co[ -]?op|intern(?:ship)?|student)\b/gi, "").trim();
+    return name ? [name] : [];
+  });
+}
+export function profileEvidence(profile: SearchProfile, posting: string) {
+  const evidence = [...profile.skills, ...suggestedSkills(profile.profileText)];
+  const matched = [...new Set(evidence)].filter(skill => skillMatches(skill, posting));
+  return matched;
+}
+
+export function postingSkillRequirements(text: string, candidateSkills: string[] = []) {
   const required = new Set<string>();
   const preferred = new Set<string>();
   const optionalCue = /\b(?:preferred|an? asset|bonus|nice to have|a plus|ideally|desirable)\b/i;
   const requiredCue = /\b(?:required|must(?: have)?|essential|minimum qualifications?|you need|proficien(?:t|cy) (?:in|with)|experience(?:d)? (?:in|with|using)?|knowledge of|strong skills? in)\b/i;
-  for (const skill of searchableSkills) {
-    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const matcher = new RegExp(`\\b${escaped}\\b`, "ig");
-    for (const match of text.matchAll(matcher)) {
-      const index = match.index || 0;
-      const boundaries = ["\n", ";", ".", "!", "?"].map(separator => ({
-        before: text.lastIndexOf(separator, index - 1),
-        after: text.indexOf(separator, index + match[0].length),
-      }));
-      const start = Math.max(0, ...boundaries.map(boundary => boundary.before + 1));
-      const ends = boundaries.map(boundary => boundary.after).filter(position => position >= 0);
-      const end = ends.length ? Math.min(...ends) : text.length;
-      const nearby = text.slice(start, end);
-      if (optionalCue.test(nearby)) preferred.add(skill);
-      else if (requiredCue.test(nearby)) required.add(skill);
+  const escapeRegExp = (value: string) => value.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const skillsToInspect = [...new Set([...searchableSkills, ...candidateSkills].map(skill => skill.trim()).filter(Boolean))];
+  for (const skill of skillsToInspect) {
+    const variants = skillAliases[phrase(skill).trim()] || [skill];
+    for (const variant of variants) {
+      const matcher = new RegExp('\\b' + escapeRegExp(variant) + '\\b', 'ig');
+      for (const match of text.matchAll(matcher)) {
+        const index = match.index || 0;
+        const lineStart = Math.max(text.lastIndexOf('\n', index - 1) + 1, text.lastIndexOf('.', index - 1) + 1, text.lastIndexOf(';', index - 1) + 1);
+        const lineEnds = [text.indexOf('\n', index), text.indexOf('.', index), text.indexOf(';', index)].filter(end => end >= 0);
+        const lineEnd = lineEnds.length ? Math.min(...lineEnds) : text.length;
+        const nearby = text.slice(lineStart, lineEnd + 1);
+        if (optionalCue.test(nearby)) preferred.add(skill);
+        else if (requiredCue.test(nearby)) required.add(skill);
+        else if (/\b(?:qualifications|what you bring|what you have|your skills)\b/i.test(nearby)) preferred.add(skill);
+      }
     }
   }
   for (const skill of required) preferred.delete(skill);
   const byOccurrence = (skills: Set<string>) => [...skills].sort((left, right) =>
     text.toLowerCase().indexOf(left.toLowerCase()) - text.toLowerCase().indexOf(right.toLowerCase()));
   return { required: byOccurrence(required), preferred: byOccurrence(preferred) };
-}
-
-export function profileQueries(profile: SearchProfile) {
-  return profile.targetRoles.slice(0, 10).flatMap(role => {
-    const name = role.replace(/\b(?:co[ -]?op|intern(?:ship)?|student)\b/gi, "").trim();
-    return name ? [`${name} intern`, `${name} co-op`] : [];
-  });
-}
-
-export function profileEvidence(profile: SearchProfile, posting: string) {
-  const evidence = [...profile.skills, ...suggestedSkills(profile.profileText)];
-  const aliases: Record<string, string[]> = {
-    javascript: ["javascript", "js"],
-    "power bi": ["power bi", "powerbi"],
-    payments: ["payment", "payments", "payment processing", "payments processing"],
-    "customer service": ["customer service", "client service", "customer support"],
-    "customer success": ["customer success", "client success", "customer support"],
-    "it support": ["it support", "technical support", "service desk", "help desk", "desktop support"],
-    troubleshooting: ["troubleshooting", "troubleshoot", "issue diagnosis"],
-    api: ["api", "apis", "application programming interface"],
-  };
-  const phrase = (value: string) => ` ${value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  const postingPhrase = phrase(posting);
-  const matched = [...new Set(evidence)].filter(skill => {
-    const variants = aliases[phrase(skill).trim()] || [skill];
-    return variants.some(variant => postingPhrase.includes(phrase(variant)));
-  });
-  return matched.slice(0, 8);
 }

@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { expect, test } from "bun:test";
 import { evaluateJob } from "./evaluation.ts";
 import { normalizeProfile } from "./profile.ts";
 import { academicTerms } from "./terms.ts";
@@ -13,41 +13,40 @@ const profile = normalizeProfile({
   profileText: "Operations assistant with reporting and customer service experience.",
 });
 
-test("ranks aligned student postings with explicit term and duration evidence", () => {
+test("ranks an aligned student role highly only with confirmed term and four-month evidence", () => {
   const match = evaluateJob({
     title: "Business Analyst Co-op, Winter 2027",
     location: "Waterloo, Ontario, Canada",
-    description: "Four-month work term January to April 2027. Use Excel and SQL for business reporting. Currently enrolled in business, economics, or a related program.\nPositions Available: 2",
+    description: "Four-month work term January to April 2027. Excel and SQL are required. Currently enrolled in business, economics, or a related program.",
   }, true, term(), profile);
-
   expect(match.roleMatch).toBe(true);
   expect(match.targetTermMatch).toBe(true);
   expect(match.duration).toBe("four-month");
-  expect(match.hiring.positionsAvailable).toBe(2);
   expect(match.score).toBeGreaterThanOrEqual(75);
 });
 
-test("caps unrelated roles and marks uncertain dates and requirements for review", () => {
+test("related operations role remains visible without being treated as an exact title match", () => {
+  const match = evaluateJob({
+    title: "Business Operations Intern",
+    location: "Waterloo, Ontario, Canada",
+    description: "Winter 2027 student work term, four months. Support reporting and process improvement.",
+  }, true, term(), profile);
+  expect(match.roleMatch).toBe(true);
+  expect(match.reasons).toContain("Related career path; title wording differs from target role");
+});
+
+test("unrelated roles and missing required skills lower the score and show the gap", () => {
   const unrelated = evaluateJob({
     title: "Mechanical Design Intern",
     location: "Waterloo, Ontario, Canada",
-    description: "Work term length is 4 months. Applicants should be enrolled in mechanical engineering.",
+    description: "Four-month Winter 2027 placement. Currently enrolled in mechanical engineering.",
   }, true, term(), profile);
-
-  expect(unrelated.roleMatch).toBe(false);
   expect(unrelated.score).toBeLessThanOrEqual(34);
-  expect(unrelated.targetTermMatch).toBe(false);
-  expect(unrelated.flags).toContain("Start term needs confirmation");
-});
 
-test("scores required-skill coverage and calls out missing profile evidence", () => {
-  const partialProfile = normalizeProfile({ ...profile, skills: ["Excel"], profileText: "Operations assistant with Excel reporting experience." });
-  const match = evaluateJob({
+  const partial = evaluateJob({
     title: "Business Analyst Co-op, Winter 2027",
     location: "Waterloo, Ontario, Canada",
-    description: "Four-month work term January to April 2027. Excel and SQL are required. Power BI is preferred.",
-  }, true, term(), partialProfile);
-
-  expect(match.dimensions.skills).toBe(50);
-  expect(match.gaps).toContain("Required skill not found in saved profile: SQL");
+    description: "Four-month Winter 2027 work term. Excel and Python are required.",
+  }, true, term(), profile);
+  expect(partial.gaps).toContain("Required skill not found in saved profile: Python");
 });

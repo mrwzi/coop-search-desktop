@@ -1,0 +1,48 @@
+name: Desktop release
+on:
+  push:
+    tags:
+      - "v*"
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS is covered by the full desktop.yml matrix on every main-branch push.
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: local_app
+      - run: bun test
+        working-directory: local_app
+      - name: Verify Linux installer
+        if: runner.os == 'Linux'
+        run: bash tests/linux-installer-smoke.sh
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Build source download
+        run: |
+          mkdir -p dist
+          git archive --format=zip --output="dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" "$GITHUB_SHA"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              "dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" \
+              --title "Co-op Search Desktop ${GITHUB_REF_NAME}" \
+              --notes-file .github/release-notes.md
+          fi

@@ -31,20 +31,33 @@ export function alignedTargetRoles(title: string, targetRoles: string[]) {
   });
 }
 
+const relatedPaths: Record<string, string[]> = {
+  "Business analysis": ["Operations and implementation", "Economics, research and finance", "Payments and fintech"],
+  "Operations and implementation": ["Business analysis", "Customer support and success", "Economics, research and finance"],
+  "Payments and fintech": ["Business analysis", "Economics, research and finance", "Operations and implementation"],
+  "Economics, research and finance": ["Business analysis", "Payments and fintech", "Operations and implementation"],
+  "IT and troubleshooting": ["Web, software and automation", "Customer support and success"],
+  "Web, software and automation": ["IT and troubleshooting", "Technical sales and product"],
+  "Technical sales and product": ["Customer support and success", "Web, software and automation"],
+  "Customer support and success": ["Operations and implementation", "Technical sales and product", "IT and troubleshooting"],
+};
+
 export function roleRelevanceScore(title: string, targetRoles: string[]) {
-  const aligned = alignedTargetRoles(title, targetRoles);
-  if (!aligned.length) return 0;
-  const normalizeTokens = (value: string) => new Set((value.toLowerCase().match(/[a-z]{3,}/g) || [])
-    .map(word => word.replace(/s$/, ""))
-    .filter(word => !genericWords.has(word)));
-  const titleTokens = normalizeTokens(title);
-  return Math.max(...aligned.map(role => {
-    const roleTokens = normalizeTokens(role);
-    if (!roleTokens.size) return 55;
+  const titlePaths = careerPathsFor(title);
+  const titleTokens = new Set((title.toLowerCase().match(/[a-z]{3,}/g) || [])
+    .map(word => word.replace(/s$/, "")).filter(word => !genericWords.has(word)));
+  let best = 0;
+  for (const role of targetRoles) {
+    const rolePaths = careerPathsFor(role);
+    const roleTokens = new Set((role.toLowerCase().match(/[a-z]{3,}/g) || [])
+      .map(word => word.replace(/s$/, "")).filter(word => !genericWords.has(word)));
     const overlap = [...roleTokens].filter(token => titleTokens.has(token)).length;
-    const union = new Set([...roleTokens, ...titleTokens]).size;
-    return Math.round(55 + 45 * (union ? overlap / union : 0));
-  }));
+    const samePath = rolePaths.some(path => titlePaths.includes(path));
+    const adjacentPath = rolePaths.some(path => titlePaths.some(titlePath => relatedPaths[path]?.includes(titlePath)));
+    const tokenScore = roleTokens.size ? Math.round(100 * overlap / roleTokens.size) : 0;
+    best = Math.max(best, samePath ? Math.max(72, tokenScore) : adjacentPath ? Math.min(68, 48 + tokenScore / 2) : tokenScore >= 60 ? tokenScore : 0);
+  }
+  return Math.min(100, best);
 }
 
 export function hasCountry(job: { countries?: unknown }, countryCode: string) {
@@ -53,13 +66,14 @@ export function hasCountry(job: { countries?: unknown }, countryCode: string) {
 
 export function isKnownPostingDate(date: unknown) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(date)) return false;
-  const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  const parsed = new Date(date.slice(0, 10) + "T00:00:00Z");
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date.slice(0, 10);
 }
 
 export function isRecentPosting(date: unknown, days: number, now = new Date()) {
   if (!isKnownPostingDate(date)) return false;
-  const posted = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
+  const posted = new Date(date.slice(0, 10) + "T00:00:00Z");
+  if (Number.isNaN(posted.getTime()) || posted.toISOString().slice(0, 10) !== date.slice(0, 10)) return false;
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   return posted.getTime() >= today - days * 86400000 && posted.getTime() <= today + 86400000;
 }
@@ -100,15 +114,31 @@ export function missingRequiredGraduateDegree(requirementLines: string[], educat
     && !/\b(?:preferred|asset|bonus|nice to have|not required)\b/i.test(line));
 }
 
+export function missingRequiredStudyField(description: string, education: string) {
+  const areas: [RegExp, RegExp][] = [
+    [/\b(?:computer science|software engineering|computer engineering|programmer analyst|software testing|information technology|information systems|cybersecurity)\b/i,
+      /\b(?:computer|software|programmer|technology|information systems|cybersecurity|IT)\b/i],
+    [/\b(?:business|commerce|economics|finance|accounting|marketing|management)\b/i,
+      /\b(?:business|commerce|economics|finance|accounting|marketing|management)\b/i],
+    [/\b(?:supply chain|logistics|procurement|operations management|transportation)\b/i,
+      /\b(?:supply chain|logistics|procurement|operations|transportation)\b/i],
+    [/\b(?:mathematics|statistics|data science|analytics|actuarial)\b/i,
+      /\b(?:math|statistics|data|analytics|actuarial|economics|computer science)\b/i],
+    [/\b(?:communications|journalism|public relations|English|social sciences)\b/i,
+      /\b(?:communications|journalism|public relations|English|social sciences|humanities)\b/i],
+    [/\b(?:graphic design|visual design|industrial design|UX|user experience)\b/i,
+      /\b(?:design|visual arts|graphic|UX|user experience)\b/i],
+    [/\b(?:health sciences|nursing|biology|biomedical|medicine|public health)\b/i,
+      /\b(?:health|nursing|biology|biomedical|medicine)\b/i],
+    [/\bengineering\b/i, /\bengineering\b/i],
+  ];
+  const requiredCue = /\b(?:currently enrolled|must be enrolled|must be pursuing|degree in|degree program in|major(?:ing)? in|pursuing a|field of|education required|minimum qualifications)\b/i;
+  const optionalCue = /\b(?:preferred|an? asset|bonus|nice to have|a plus|ideally|desirable)\b/i;
+  const requiredAreas = description.split(/[\n.;]+/).filter(line => requiredCue.test(line) && !optionalCue.test(line))
+    .flatMap(line => areas.filter(([postingArea]) => postingArea.test(line)).map(([, candidateArea]) => candidateArea));
+  return requiredAreas.length > 0 && !requiredAreas.some(area => area.test(education));
+}
+
 export function missingRequiredTechnicalProgram(description: string, education: string) {
-  const field = /\b(?:computer science|software engineering|computer engineering|programmer analyst|software testing)\b/ig;
-  if (field.test(education)) return false;
-  const requirement = /\b(?:currently enrolled|must|required|requirement|degree in|diploma in|field of)\b/i;
-  const optional = /\b(?:preferred|asset|bonus|nice to have|not required)\b/i;
-  return [...description.matchAll(field)].some(match => {
-    const start = Math.max(0, (match.index || 0) - 140);
-    const end = Math.min(description.length, (match.index || 0) + match[0].length + 140);
-    const nearby = description.slice(start, end);
-    return requirement.test(nearby) && !optional.test(nearby);
-  });
+  return missingRequiredStudyField(description, education);
 }

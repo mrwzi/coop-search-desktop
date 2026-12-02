@@ -208,6 +208,11 @@ function jobCard(job) {
     hiring.applicationDeadline ? `Application deadline listed: ${hiring.applicationDeadline}` : "",
     hiring.salary ? `Pay: ${hiring.salary}` : "",
   ].filter(Boolean);
+  const dimensions = match?.dimensions || {};
+  const factorLabels = [
+    ["role", "Role alignment"], ["skills", "Required skills"], ["experience", "Experience"],
+    ["timing", "Work term"], ["location", "Location"], ["eligibility", "Eligibility"], ["detail", "Posting detail"],
+  ].filter(([key]) => Number.isFinite(Number(dimensions[key])));
   const hasDetails = match && (match.fullDetail || match.reasons?.length || checks.length);
   const scoreClass = match?.score >= 75 ? "score-strong" : match?.score >= 60 ? "score-good" : "score-review";
   return `<article class="job panel">
@@ -236,6 +241,7 @@ function jobCard(job) {
       ${hasDetails ? `<details>
         <summary>${match.fullDetail ? "Why this match" : "Preliminary match"}</summary>
         ${list("Hiring details", hiringDetails)}
+        ${factorLabels.length ? `<div class="match-factors"><h4>Evidence by factor</h4>${factorLabels.map(([key, label]) => `<div class="match-factor"><span>${escapeHtml(label)}</span><div class="factor-track" role="img" aria-label="${escapeHtml(label)}: ${Math.round(dimensions[key])} out of 100"><i style="width:${Math.max(0, Math.min(100, Math.round(dimensions[key])))}%"></i></div><strong>${Math.round(dimensions[key])}</strong></div>`).join("")}<p>These bars summarize available evidence; they are not a hiring probability.</p></div>` : ""}
         ${list("Profile match", match.reasons)}
         ${list("What to verify", checks)}
         ${list("From the posting", match.requirements)}

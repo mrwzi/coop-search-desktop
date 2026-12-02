@@ -10,7 +10,8 @@ export type MatchSignals = {
 
 export type MatchGates = {
   eligibility: "PASS" | "FLAG" | "FAIL";
-  technicalProgramMismatch: boolean;
+  technicalProgramMismatch?: boolean;
+  studyProgramMismatch?: boolean;
   locationNeedsReview: boolean;
   termNeedsConfirmation: boolean;
   durationNeedsConfirmation: boolean;
@@ -20,12 +21,12 @@ export type MatchGates = {
 };
 
 const weights: Record<keyof MatchSignals, number> = {
-  role: 0.32,
+  role: 0.30,
   skills: 0.27,
-  experience: 0.12,
+  experience: 0.14,
   timing: 0.12,
-  location: 0.10,
-  eligibility: 0.04,
+  location: 0.08,
+  eligibility: 0.06,
   detail: 0.03,
 };
 
@@ -45,7 +46,7 @@ export function applyMatchCaps(score: number, gates: MatchGates) {
   const caps = [
     gates.eligibility === "FAIL" ? 24 : null,
     gates.eligibility === "FLAG" ? 72 : null,
-    gates.technicalProgramMismatch ? 45 : null,
+    (gates.studyProgramMismatch || gates.technicalProgramMismatch) ? 45 : null,
     gates.locationNeedsReview ? 69 : null,
     gates.termNeedsConfirmation ? 68 : null,
     gates.durationNeedsConfirmation ? 74 : null,
