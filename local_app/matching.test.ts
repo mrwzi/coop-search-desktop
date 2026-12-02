@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { alignedTargetRoles, hasCountry, isRecentPosting, missingRequiredGraduateDegree, missingRequiredTechnicalProgram, samePosting, titleSeasonSignal } from "./matching.ts";
+import { alignedTargetRoles, hasCountry, isKnownPostingDate, isRecentPosting, missingRequiredGraduateDegree, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
+import { normalizeProfile, profileEvidence } from "./profile.ts";
 
 test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Treasury & Payment Solutions Strategy Internship", ["payments analyst"])).toEqual(["payments analyst"]);
@@ -11,17 +12,32 @@ test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Business Operations Intern", ["business analyst"])).toEqual([]);
 });
 
+test("role similarity scores title evidence separately from broad career-path matches", () => {
+  expect(roleRelevanceScore("Business Analyst Intern", ["business analyst"])).toBeGreaterThan(85);
+  expect(roleRelevanceScore("Business Systems Engineer Intern", ["business analyst"])).toBeGreaterThan(55);
+  expect(roleRelevanceScore("Design Intern", ["payments analyst"])).toBe(0);
+});
+
 test("recognizes country facets regardless of case", () => {
   expect(hasCountry({ countries: ["ca"] }, "CA")).toBe(true);
   expect(hasCountry({ countries: ["US"] }, "CA")).toBe(false);
 });
 
-test("removes dated postings outside the selected window while keeping unknown dates for review", () => {
+test("date windows exclude missing, malformed, and invalid dates", () => {
   const now = new Date("2026-11-27T12:00:00Z");
   expect(isRecentPosting("2026-11-26", 1, now)).toBe(true);
   expect(isRecentPosting("2026-11-20", 1, now)).toBe(false);
   expect(isRecentPosting("2026-11-20", 14, now)).toBe(true);
-  expect(isRecentPosting(null, 1, now)).toBe(true);
+  expect(isKnownPostingDate("2026-11-26T09:00:00Z")).toBe(true);
+  expect(isRecentPosting(null, 1, now)).toBe(false);
+  expect(isRecentPosting("date unavailable", 14, now)).toBe(false);
+  expect(isRecentPosting("2026-02-30", 14, now)).toBe(false);
+});
+
+test("matches skill phrases and aliases without substring false positives", () => {
+  const profile = normalizeProfile({ skills: ["IT support", "JavaScript", "Power BI", "API"] });
+  expect(profileEvidence(profile, "Technical support includes JavaScript, PowerBI and API integrations.")).toEqual(["IT support", "JavaScript", "Power BI", "API"]);
+  expect(profileEvidence(profile, "This role is a rapid route to building a nice site.")).toEqual([]);
 });
 
 test("a named summer role conflicts with a winter search even without a year", () => {
@@ -52,4 +68,5 @@ test("flags a required CS study field when the candidate studies economics", () 
   expect(missingRequiredTechnicalProgram(description, "Bachelor of Arts, Business and Economics")).toBe(true);
   expect(missingRequiredTechnicalProgram(description, "Bachelor of Computer Science")).toBe(false);
   expect(missingRequiredTechnicalProgram("Computer science experience is preferred.", "Bachelor of Arts, Business and Economics")).toBe(false);
+  expect(missingRequiredTechnicalProgram("Currently enrolled in a university degree program.\nStudies in computer science or software testing are required.", "Bachelor of Arts, Business and Economics")).toBe(true);
 });

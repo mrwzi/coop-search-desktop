@@ -230,7 +230,7 @@ function jobCard(job) {
             match?.eligibilityVerdict === "FLAG" ? '<span class="tag warn">Eligibility check</span>' : ""}
         </div>
       </div>
-      ${match ? `<div class="fit-score ${scoreClass}"><strong>${escapeHtml(match.score)}%</strong><span>Estimated fit</span></div>` : ""}
+      ${match ? `<div class="fit-score ${scoreClass}" title="Weighted comparison of profile evidence and posting details. This is not a probability of being hired."><strong>${escapeHtml(match.score)}<small> / 100</small></strong><span>Profile match</span></div>` : ""}
     </div>
     <div class="job-bottom">
       ${hasDetails ? `<details>
@@ -369,7 +369,8 @@ async function search(form, path, params) {
     const warning = Object.values(data.meta?.failures || {}).some(Boolean) ? " · Some provider searches failed" : "";
     const screened = data.meta?.uniqueFound ? ` · ${data.meta.uniqueFound} listings screened` : "";
     const detailed = data.meta?.detailedCount ? ` · ${data.meta.detailedCount} descriptions reviewed` : "";
-    const unknownDates = data.meta?.unknownDateCount ? ` · ${data.meta.unknownDateCount} dates unverified` : "";
+    const unknownDates = data.meta?.unknownDateCount
+      ? ` · ${data.meta.unknownDateCount} listings without reliable dates${data.meta.postingWindow === "all" ? " (kept for review)" : " excluded by date filter"}` : "";
     const termCounts = data.meta?.targetTerm
       ? ` · ${jobs.filter(job => job.match?.targetTermMatch).length} term confirmed, ${jobs.filter(job => !job.match?.targetTermMatch).length} to confirm`
       : "";

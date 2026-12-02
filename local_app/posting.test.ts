@@ -22,7 +22,8 @@ test("keeps employer links and supplies identifiable source fallbacks", () => {
 test("term screens distinguish student roles and four-month availability", () => {
   expect(studentTitle("Technical Support Co‑op")).toBe(true);
   expect(studentTitle("Senior International Operations Manager")).toBe(false);
-  expect(workTermDuration("Help Desk Co-op", "Work term: 4 or 8 months")).toBe("four-month");
+  expect(workTermDuration("Help Desk Co-op", "Work term: 4 or 8 months")).toBe("unknown");
+  expect(workTermDuration("Help Desk Co-op", "Work term: 4–8 months")).toBe("unknown");
   expect(workTermDuration("IT Intern — 4-month term", "")).toBe("four-month");
   expect(workTermDuration("Project Delivery Co-op", "Term length: 8–12 months")).toBe("longer");
   expect(workTermDuration("Operations Student", "Prior experience: 8 months of retail experience")).toBe("unknown");

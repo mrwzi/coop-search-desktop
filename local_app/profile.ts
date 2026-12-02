@@ -61,8 +61,21 @@ export function profileQueries(profile: SearchProfile) {
 
 export function profileEvidence(profile: SearchProfile, posting: string) {
   const evidence = [...profile.skills, ...suggestedSkills(profile.profileText)];
-  const matched = [...new Set(evidence)].filter(skill =>
-    posting.toLowerCase().includes(skill.toLowerCase())
-  );
+  const aliases: Record<string, string[]> = {
+    javascript: ["javascript", "js"],
+    "power bi": ["power bi", "powerbi"],
+    payments: ["payment", "payments", "payment processing", "payments processing"],
+    "customer service": ["customer service", "client service", "customer support"],
+    "customer success": ["customer success", "client success", "customer support"],
+    "it support": ["it support", "technical support", "service desk", "help desk", "desktop support"],
+    troubleshooting: ["troubleshooting", "troubleshoot", "issue diagnosis"],
+    api: ["api", "apis", "application programming interface"],
+  };
+  const phrase = (value: string) => ` ${value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const postingPhrase = phrase(posting);
+  const matched = [...new Set(evidence)].filter(skill => {
+    const variants = aliases[phrase(skill).trim()] || [skill];
+    return variants.some(variant => postingPhrase.includes(phrase(variant)));
+  });
   return matched.slice(0, 8);
 }

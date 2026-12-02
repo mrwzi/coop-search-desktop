@@ -31,14 +31,35 @@ export function alignedTargetRoles(title: string, targetRoles: string[]) {
   });
 }
 
+export function roleRelevanceScore(title: string, targetRoles: string[]) {
+  const aligned = alignedTargetRoles(title, targetRoles);
+  if (!aligned.length) return 0;
+  const normalizeTokens = (value: string) => new Set((value.toLowerCase().match(/[a-z]{3,}/g) || [])
+    .map(word => word.replace(/s$/, ""))
+    .filter(word => !genericWords.has(word)));
+  const titleTokens = normalizeTokens(title);
+  return Math.max(...aligned.map(role => {
+    const roleTokens = normalizeTokens(role);
+    if (!roleTokens.size) return 55;
+    const overlap = [...roleTokens].filter(token => titleTokens.has(token)).length;
+    const union = new Set([...roleTokens, ...titleTokens]).size;
+    return Math.round(55 + 45 * (union ? overlap / union : 0));
+  }));
+}
+
 export function hasCountry(job: { countries?: unknown }, countryCode: string) {
   return Array.isArray(job.countries) && job.countries.some(code => String(code).toUpperCase() === countryCode.toUpperCase());
 }
 
+export function isKnownPostingDate(date: unknown) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(date)) return false;
+  const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date.slice(0, 10);
+}
+
 export function isRecentPosting(date: unknown, days: number, now = new Date()) {
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(date)) return true;
-  const posted = new Date(date.slice(0, 10) + "T00:00:00Z");
-  if (Number.isNaN(posted.getTime())) return true;
+  if (!isKnownPostingDate(date)) return false;
+  const posted = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   return posted.getTime() >= today - days * 86400000 && posted.getTime() <= today + 86400000;
 }
@@ -80,8 +101,14 @@ export function missingRequiredGraduateDegree(requirementLines: string[], educat
 }
 
 export function missingRequiredTechnicalProgram(description: string, education: string) {
-  const fields = /\b(?:computer science|software engineering|computer engineering|programmer analyst|software testing)\b/i;
-  const required = description.split(/\n+/).some(line => fields.test(line)
-    && /\b(?:currently enrolled|must|require(?:d|ment)?|degree in|diploma in|field of)\b/i.test(line));
-  return required && !fields.test(education);
+  const field = /\b(?:computer science|software engineering|computer engineering|programmer analyst|software testing)\b/ig;
+  if (field.test(education)) return false;
+  const requirement = /\b(?:currently enrolled|must|required|requirement|degree in|diploma in|field of)\b/i;
+  const optional = /\b(?:preferred|asset|bonus|nice to have|not required)\b/i;
+  return [...description.matchAll(field)].some(match => {
+    const start = Math.max(0, (match.index || 0) - 140);
+    const end = Math.min(description.length, (match.index || 0) + match[0].length + 140);
+    const nearby = description.slice(start, end);
+    return requirement.test(nearby) && !optional.test(nearby);
+  });
 }

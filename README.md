@@ -11,7 +11,9 @@ Search public job listings and compare them with a profile you save on your own 
 
 Your profile is stored in `local_app/data/profile.sqlite` on **your computer**. It is never committed to Git. Back up this file if you want to keep your profile. The app listens on loopback only. No automatic applications are submitted.
 
-The built-in ranking is rule based; it does not include a hosted AI model or AutoJob. The public LinkedIn and FreeHire sources can change or limit access, and results must be checked at the employer posting. The portal adapter code comes from [community-portals](https://github.com/ai-job-search-dev/community-portals) under the included MIT notice. See `LICENSE` for the upstream project license.
+The built-in ranking is local and explainable; it does not call a hosted AI model or AutoJob. Its 0–100 score combines role relevance, verified-skill coverage, transferable experience signals, term timing, location, eligibility, and description completeness. Eligibility and missing-details checks cap the score when a posting needs review. The score compares evidence; it is **not** a probability of being hired, and missing evidence does not prove you lack a skill. A selected date window excludes listings without a reliable posting date; with “Any posting date,” undated listings remain visible and are labeled for review. Always verify requirements and application status on the employer posting.
+
+The public LinkedIn and FreeHire sources can change or limit access. The portal adapter code comes from [community-portals](https://github.com/ai-job-search-dev/community-portals) under the included MIT notice. See `LICENSE` for the upstream project license.
 
 ## Verify
 

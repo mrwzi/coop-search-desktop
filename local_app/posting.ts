@@ -41,7 +41,10 @@ export function workTermDuration(title: string, description: string) {
   const durations = [title, ...schedulingLines].flatMap(line => [...line.matchAll(
     /\b(4|four|8|eight|12|twelve|16|sixteen)(?:\s*[,/–-]\s*|\s+(?:to|or|and)\s+)?(?:(4|four|8|eight|12|twelve|16|sixteen)\s*)?[-– ]*months?\b/gi
   )].flatMap(match => match.slice(1).filter(Boolean).map(value => value.toLowerCase())));
-  if (durations.some(value => value === "4" || value === "four")) return "four-month";
+  const normalizeDuration = (value: string) => ({ four: "4", eight: "8", twelve: "12", sixteen: "16" }[value] || value);
+  const uniqueDurations = new Set(durations.map(normalizeDuration));
+  if (uniqueDurations.size > 1 && uniqueDurations.has("4")) return "unknown";
+  if (uniqueDurations.has("4")) return "four-month";
   return durations.length ? "longer" : "unknown";
 }
 

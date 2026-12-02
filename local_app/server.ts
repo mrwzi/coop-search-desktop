@@ -3,9 +3,10 @@ import { extractText } from "unpdf";
 import { postingFacts, postingLink, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
 import { profileFromLinkedInText } from "./profileImport.ts";
-import { alignedTargetRoles, careerPathFor, hasCountry, isRecentPosting, missingRequiredGraduateDegree, missingRequiredTechnicalProgram, samePosting } from "./matching.ts";
+import { careerPathFor, hasCountry, isKnownPostingDate, isRecentPosting, samePosting } from "./matching.ts";
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
+import { evaluateJob } from "./evaluation.ts";
 
 const root = join(import.meta.dir, "..");
 const cli = join(root, ".agents", "skills", "linkedin-search", "cli", "src", "cli.ts");
@@ -82,128 +83,6 @@ function inProfileMarket(job: any, profile: SearchProfile) {
   const place = String(job.location || "").toLowerCase();
   const city = profile.location.split(",")[0].trim().toLowerCase();
   return Boolean(city && place.includes(city)) || (Boolean(profile.country) && job.work_mode === "remote" && hasCountry(job, profile.country));
-}
-
-function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnType<typeof academicTerms>[number] | undefined, profile: SearchProfile) {
-  const text = `${job.title || ""}\n${job.description || ""}`.toLowerCase();
-  const titleText = (job.title || "").toLowerCase();
-  const studentRole = studentTitle(titleText);
-  const place = (job.location || "").toLowerCase();
-  const matched: string[] = [];
-  const gaps: string[] = [];
-  const flags: string[] = [];
-  const evidence = profileEvidence(profile, text);
-  const alignedRoles = alignedTargetRoles(titleText, profile.targetRoles);
-  const roleMatch = alignedRoles.length > 0;
-  let technical = 35, experience = 40, behavioral = 65, career = 45;
-  const profileClaims = `${profile.education}\n${profile.skills.join(" ")}\n${profile.profileText}`.toLowerCase();
-  const hit = (pattern: RegExp, profilePattern: RegExp, points: [number, number, number, number], label: string) => {
-    if (!pattern.test(text) || !profilePattern.test(profileClaims)) return;
-    technical += points[0]; experience += points[1]; behavioral += points[2]; career += points[3]; matched.push(label);
-  };
-
-  hit(/business analys|business systems|market research|competitive analys|dashboard|reporting/, /business analys|business systems|market research|reporting/, [18, 14, 2, 18], "Business analysis, research or reporting alignment");
-  hit(/fintech|payment|banking|financial service|insurance|treasury/, /fintech|payment|banking|financial service|treasury/, [10, 12, 0, 22], "Fintech or financial-services alignment");
-  hit(/operations|process improvement|governance|implementation|project coordination/, /operations|process improvement|implementation|project coordination/, [10, 16, 4, 14], "Operations and implementation alignment");
-  hit(/customer success|customer service|client support|stakeholder/, /customer success|customer service|client support|stakeholder/, [6, 16, 8, 8], "Customer and stakeholder alignment");
-  hit(/javascript|html|python|react|api|database|sql|web|seo|authentication/, /javascript|html|python|react|api|database|sql|web|authentication/, [18, 10, 0, 8], "Supported technical or web skills");
-  hit(/it support|technical support|troubleshoot|technology operations|service desk/, /it support|technical support|troubleshoot|networking|operating systems/, [16, 12, 2, 12], "IT support and troubleshooting alignment");
-  hit(/initiative|self-motivated|ownership|problem.solv|fast-paced|prioritize/, /founder|shift leader|ownership|initiative|problem.solv/, [0, 4, 18, 4], "Ownership and practical problem solving");
-  hit(/collaborat|team player|communication/, /collaborat|team|communication/, [0, 4, 12, 2], "Teamwork and communication alignment");
-  if (roleMatch) { career += 25; experience += 10; matched.unshift(`Target role: ${alignedRoles[0]}`); }
-  if (studentRole) { experience += 12; career += 12; matched.push("Student-level opportunity"); }
-  const description = String(job.description || "");
-  const hiring = postingFacts(description);
-  const schedule = description.split(/\n+/).filter(line =>
-    /\b(?:work term|start(?:ing| date|s)?|internship|co[\s-]?op|placement|available)\b/i.test(line)
-    && !/\b(?:graduate|graduation|application deadline|apply by)\b/i.test(line)
-  ).join("\n");
-  const timing = targetTerm ? termEvidence(titleText, schedule, targetTerm.key) : { matched: false, conflicts: false };
-  const targetTermMatch = timing.matched;
-  const termConflict = timing.conflicts;
-  const duration = workTermDuration(titleText, description);
-  if (targetTermMatch && targetTerm) { career += 14; matched.push(`Exact ${targetTerm.label} timing`); }
-  if (evidence.length) {
-    technical += Math.min(24, evidence.length * 4);
-    experience += Math.min(12, evidence.length * 2);
-    matched.unshift(...evidence.map(skill => `Profile skill: ${skill}`));
-  }
-  if (targetTerm && !targetTermMatch && !termConflict) flags.push("Start term needs confirmation");
-  if (targetTerm && duration === "unknown") flags.push("Four-month availability needs confirmation");
-
-  if (/tableau/.test(text) && !/tableau/.test(profileClaims)) gaps.push("Tableau is not evidenced in the profile");
-  if (!studentRole) { career -= 25; flags.push("Role is not clearly designated for a student, intern or co-op candidate"); }
-  if (/power bi/.test(text) && !/power bi/.test(profileClaims)) gaps.push("Power BI is not evidenced in the profile");
-  if (/advanced excel|vlookup|sumifs|pivot table|excel vba/.test(text) && !/advanced excel|vlookup|sumifs|pivot table|excel vba/.test(profileClaims)) gaps.push("Advanced Excel proficiency needs confirmation");
-  if (/cpa|chartered professional accountant/.test(text) && !/\bcpa\b|chartered professional accountant/.test(profileClaims)) gaps.push("CPA/accounting credential needs confirmation");
-  if (/3\+ years|three years|5\+ years|five years|senior-level/.test(text)) gaps.push("Required experience may exceed current early-career experience");
-  const technicalProgramMismatch = missingRequiredTechnicalProgram(description, profile.education);
-  if (technicalProgramMismatch) gaps.push("Required CS/software study field is not shown in the saved education");
-
-  let eligibilityVerdict = "PASS";
-  const eligibilityNotes: string[] = [];
-  const requirements = description.split(/\n+/).map(line => line.trim())
-    .filter(line => /\b(?:required|must|enrolled|pursuing|eligib\w*|graduat\w*|work term|months?|degree|preferred)\b/i.test(line));
-  if (technicalProgramMismatch) {
-    eligibilityVerdict = "FLAG"; eligibilityNotes.push("Confirm whether the employer accepts your program; the posting asks for CS/software-related studies");
-  }
-  if (missingRequiredGraduateDegree(requirements, profile.education)) {
-    eligibilityVerdict = "FAIL"; eligibilityNotes.push("A required graduate degree or graduate program is not shown in the profile");
-  }
-  if (job.isActive === false) { eligibilityVerdict = "FAIL"; eligibilityNotes.push("Posting is no longer accepting applications"); }
-  if (/must be (a )?canadian citizen|canadian citizenship required|permanent resident required|security clearance required/.test(text)) {
-    if (eligibilityVerdict !== "FAIL") eligibilityVerdict = "FLAG";
-    eligibilityNotes.push("Confirm citizenship, permanent residency or security-clearance eligibility");
-  }
-  if (/completed at least (two|2) years|third.?year|fourth.?year|3rd year|4th year/.test(text)) {
-    if (eligibilityVerdict !== "FAIL") eligibilityVerdict = "FLAG";
-    eligibilityNotes.push("Posting may require more completed university study; check the saved education against this requirement");
-  }
-  if (/accredited co-op program|registered co-op program|co-op program required/.test(text)) {
-    if (eligibilityVerdict !== "FAIL") eligibilityVerdict = "FLAG";
-    eligibilityNotes.push("Official University of Waterloo co-op enrollment is not confirmed in the profile");
-  }
-  if (/legally (eligible|authorized) to work|legal authorization to work|valid work permit|work authorization/.test(text)) {
-    if (eligibilityVerdict !== "FAIL") eligibilityVerdict = "FLAG";
-    eligibilityNotes.push("Canadian work authorization is not confirmed in the profile");
-  }
-  if (/bachelor.{0,40}(business|economics|marketing|finance)|degree program in (business|economics|marketing|finance)/.test(text)) matched.push("Business/Economics degree alignment");
-
-  let locationVerdict = "FLAG", locationNote = "Commute and work arrangement need confirmation";
-  let locationScore = 45;
-  const homeCity = profile.location.split(",")[0]?.trim().toLowerCase();
-  if ((homeCity && place.includes(homeCity)) || (homeCity === "waterloo" && /kitchener|cambridge/.test(place))) {
-    locationVerdict = "PASS"; locationNote = `${homeCity === "waterloo" ? "Waterloo Region" : "Target city"}`; locationScore = 95;
-  }
-  else if (profile.country && (job.work_mode === "remote" || /remote/.test(place) || /fully remote|remote within (ontario|canada)/.test(text))
-    && (hasCountry(job, profile.country) || place.includes(profile.country.toLowerCase()) || (profile.country === "CA" && /canada/.test(place)))) {
-    locationVerdict = "PASS"; locationNote = "Remote in target country"; locationScore = 90;
-  }
-  else if (/toronto|mississauga|oakville|welland|guelph|georgetown|caledon/.test(place)) {
-    locationVerdict = "FLAG"; locationNote = /hybrid|in.office|on-site|onsite/.test(text) ? "Ontario role requires commute/on-site confirmation" : "Ontario location; workplace arrangement not verified"; locationScore = 45;
-  }
-
-  technical = Math.min(100, technical); experience = Math.min(100, experience); behavioral = Math.min(100, behavioral); career = Math.min(100, career);
-  let score = Math.round(technical * .30 + experience * .25 + behavioral * .15 + career * .30);
-  if (eligibilityVerdict === "FAIL") score = Math.min(score, 39);
-  else if (eligibilityVerdict === "FLAG") score = Math.min(score, 74);
-  if (technicalProgramMismatch) score = Math.min(score, 49);
-  if (locationVerdict === "FLAG") score = Math.min(score, 74);
-  if (targetTerm && !targetTermMatch) score = Math.min(score, 74);
-  if (targetTerm && duration === "unknown") score = Math.min(score, 84);
-  if (!fullDetail) { score = Math.min(score, 69); flags.push("Full posting details could not be inspected; score is provisional"); }
-  if (!studentRole) score = Math.min(score, 59);
-  if (!roleMatch) score = Math.min(score, evidence.length >= 2 ? 54 : 35);
-  if (!job.date) flags.push("Posting date unavailable");
-  if (eligibilityNotes.length) flags.push(...eligibilityNotes);
-  flags.push(locationNote);
-  const verdict = eligibilityVerdict === "FAIL" ? "Not eligible / verify" : score >= 75 ? "Strong fit" : score >= 60 ? "Good fit" : score >= 45 ? "Possible fit" : "Weak fit";
-  return {
-    score, verdict, studentRole, roleMatch, fullDetail, eligibilityVerdict, locationVerdict, targetTermMatch, termConflict, duration, hiring,
-    requirements: requirements.slice(0, 8),
-    dimensions: { technical, experience, behavioral, career, location: locationScore },
-    reasons: [...new Set(matched)].slice(0, 6), gaps: [...new Set(gaps)].slice(0, 5), flags: [...new Set(flags)].slice(0, 6),
-  };
 }
 
 const server = Bun.serve({
@@ -394,8 +273,11 @@ const server = Bun.serve({
           return json({ error: "The selected job sites did not respond. Try again shortly." }, 502);
         }
         const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const marketFound = found.filter(item => inProfileMarket(item, profile));
+        const unknownDateCount = marketFound.filter(item => !isKnownPostingDate(item.date)).length;
+        const withinDateWindow = marketFound.filter(item => age === "all" || isRecentPosting(item.date, Number(age)));
         const uniqueByRole = new Map<string, any>();
-        for (const job of found.filter(item => inProfileMarket(item, profile) && (age === "all" || isRecentPosting(item.date, Number(age))))) {
+        for (const job of withinDateWindow) {
           if (!job.title || job.isActive === false || onlyPastTermInTitle(job.title) || (targetTerm && !studentTitle(job.title))) continue;
           const withLink = { ...job, ...postingLink(job), careerPath: careerPathFor(job.title) };
           const key = [job.company, job.title, job.location?.split(",")[0]].map(value => normalizeKey(value || "")).join("|");
@@ -454,7 +336,6 @@ const server = Bun.serve({
         const sourceCounts = ranked.reduce((acc: Record<string, number>, job: any) => { acc[job.sourcePortal] = (acc[job.sourcePortal] || 0) + 1; return acc; }, {});
         const sources = [...new Set(found.map((job: any) => job.sourcePortal).filter(Boolean))];
         const detailedCount = ranked.filter(job => job.match.fullDetail).length;
-        const unknownDateCount = ranked.filter(job => !job.date).length;
         const value = { meta: { count: ranked.length, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, cached: false }, results: ranked };
         if (!forceFresh) matchCache.set(cacheKey, { at: Date.now(), value });
         return json(value);
@@ -493,9 +374,11 @@ const server = Bun.serve({
       if (!found.length && (source === "other" || linkedin.status === "rejected") && (source === "linkedin" || freehire.status === "rejected")) {
         throw new Error("The selected job sites did not respond. Try again shortly.");
       }
+      const marketFound = found.filter((job: any) => inProfileMarket(job, market));
+      const unknownDateCount = marketFound.filter((job: any) => !isKnownPostingDate(job.date)).length;
       const unique = new Map<string, any>();
-      for (const job of found) {
-        if (!job.title || onlyPastTermInTitle(job.title) || !inProfileMarket(job, market) || (days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
+      for (const job of marketFound) {
+        if (!job.title || onlyPastTermInTitle(job.title) || (days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
         const result = { ...job, ...postingLink(job), careerPath: careerPathFor(job.title) };
         const key = [job.company, job.title, job.location?.split(",")[0]].map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).join("|");
         const prior = unique.get(key);
@@ -506,7 +389,7 @@ const server = Bun.serve({
         counts[job.sourcePortal] = (counts[job.sourcePortal] || 0) + 1;
         return counts;
       }, {});
-      return json({ meta: { count: results.length, rawFound: found.length, uniqueFound: unique.size, sourceCounts, sourceSelection: source,
+      return json({ meta: { count: results.length, rawFound: found.length, uniqueFound: unique.size, unknownDateCount, sourceCounts, sourceSelection: source,
         failures: { LinkedIn: Number(linkedin.status === "rejected"), FreeHire: Number(freehire.status === "rejected") }, postingWindow: days }, results });
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Search engine failed." }, 502);
