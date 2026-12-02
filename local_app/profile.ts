@@ -10,12 +10,28 @@ export type SearchProfile = {
 };
 
 const countryCodes: Record<string, string> = {
-  canada: "CA", "united states": "US", usa: "US", uk: "GB", "united kingdom": "GB",
-  australia: "AU", germany: "DE", france: "FR", india: "IN", netherlands: "NL",
+  canada: "CA", "united states": "US", "united states of america": "US", usa: "US", us: "US",
+  uk: "GB", "united kingdom": "GB", gb: "GB", australia: "AU", au: "AU",
+  germany: "DE", deutschland: "DE", de: "DE", france: "FR", fr: "FR", india: "IN",
+  netherlands: "NL", nederland: "NL", nl: "NL", italy: "IT", italia: "IT", italien: "IT", italie: "IT", it: "IT",
+  spain: "ES", espana: "ES", españa: "ES", es: "ES", portugal: "PT", pt: "PT", switzerland: "CH", schweiz: "CH", ch: "CH",
+  austria: "AT", österreich: "AT", at: "AT", ireland: "IE", ie: "IE", belgium: "BE", belgie: "BE", belgique: "BE", be: "BE",
+  poland: "PL", polska: "PL", pl: "PL", czechia: "CZ", "czech republic": "CZ", cz: "CZ", sweden: "SE", se: "SE",
+  norway: "NO", no: "NO", denmark: "DK", dk: "DK", finland: "FI", fi: "FI", japan: "JP", jp: "JP",
+  singapore: "SG", sg: "SG", brazil: "BR", brasil: "BR", br: "BR", mexico: "MX", mx: "MX",
+  "new zealand": "NZ", nz: "NZ", "united arab emirates": "AE", ae: "AE", turkey: "TR", türkiye: "TR", tr: "TR",
 };
+
+export function countryCodeForLocation(location: string) {
+  const country = location.split(",").at(-1)?.trim().toLowerCase() || "";
+  return countryCodes[country] || "";
+}
 
 const searchableSkills = [
   "JavaScript", "Python", "React", "HTML", "SQL", "SQLite", "Excel", "Power BI",
+  "TypeScript", "Golang", "Rust", "PHP", "Java", "C++", "C#", "Node.js", "Express",
+  "PostgreSQL", "MySQL", "Redis", "Docker", "Kubernetes", "AWS", "Azure", "Terraform", "Linux",
+  "Prometheus", "OpenTelemetry", "GraphQL", "REST API", "machine learning", "deep learning",
   "customer service", "operations", "payments", "Stripe", "PayPal", "fintech",
   "business analysis", "market research", "IT support", "troubleshooting",
   "automation", "API", "database", "sales", "finance", "economics", "communication",
@@ -26,6 +42,7 @@ const searchableSkills = [
 ];
 
 const skillAliases: Record<string, string[]> = {
+  go: ["Go", "Golang"],
   javascript: ["javascript", "java script", "js"],
   "power bi": ["power bi", "powerbi"],
   payments: ["payment", "payments", "payment processing", "payments processing"],
@@ -47,6 +64,7 @@ const phrase = (value: string) => ` ${value.toLowerCase().normalize("NFKD").repl
 
 function skillMatches(skill: string, text: string) {
   const key = phrase(skill).trim();
+  if (key === "go") return /\b(?:Go|Golang)\b/.test(text);
   const variants = skillAliases[key] || [skill];
   const normalizedText = phrase(text);
   return variants.some(variant => normalizedText.includes(phrase(variant)));
@@ -66,12 +84,12 @@ export function normalizeProfile(input: Record<string, unknown>): SearchProfile 
   try {
     const url = new URL(linkedinUrl);
     if (!["linkedin.com", "www.linkedin.com"].includes(url.hostname) || !url.pathname.startsWith("/in/")) linkedinUrl = "";
-    else linkedinUrl = url.origin + url.pathname;
+    else linkedinUrl = url.origin + url.pathname.replace(/\/+$/, "");
   } catch { linkedinUrl = ""; }
   return {
     name: str("name", 120), linkedinUrl,
-    location: str("location", 120) || "Ontario, Canada",
-    country: countryCodes[str("location", 120).split(",").at(-1)?.trim().toLowerCase() || "canada"] || "",
+    location: str("location", 120),
+    country: countryCodeForLocation(str("location", 120)),
     education: str("education", 500),
     skills: filtered(skills, 30),
     targetRoles: filtered(roles, 12),
@@ -79,8 +97,14 @@ export function normalizeProfile(input: Record<string, unknown>): SearchProfile 
   };
 }
 
-export function suggestedSkills(text: string) {
+function suggestedSkillsBase(text: string) {
   return searchableSkills.filter(skill => new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
+}
+
+export function suggestedSkills(text: string) {
+  const skills = suggestedSkillsBase(text);
+  if (/\b(?:Go|Golang)\b/.test(text)) skills.push("Go");
+  return [...new Set(skills)];
 }
 
 export function profileQueries(profile: SearchProfile) {
@@ -105,7 +129,7 @@ export function postingSkillRequirements(text: string, candidateSkills: string[]
   for (const skill of skillsToInspect) {
     const variants = skillAliases[phrase(skill).trim()] || [skill];
     for (const variant of variants) {
-      const matcher = new RegExp('\\b' + escapeRegExp(variant) + '\\b', 'ig');
+      const matcher = new RegExp('\\b' + escapeRegExp(variant) + '\\b', phrase(skill).trim() === "go" ? 'g' : 'ig');
       for (const match of text.matchAll(matcher)) {
         const index = match.index || 0;
         const lineStart = Math.max(text.lastIndexOf('\n', index - 1) + 1, text.lastIndexOf('.', index - 1) + 1, text.lastIndexOf(';', index - 1) + 1);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { normalizeProfile, postingSkillRequirements, profileEvidence, profileQueries } from "./profile.ts";
+import { normalizeProfile, postingSkillRequirements, profileEvidence, profileQueries, suggestedSkills } from "./profile.ts";
 
 test("profile queries cover each configured role without a duplicate intern/co-op request", () => {
   const profile = normalizeProfile({
@@ -12,6 +12,14 @@ test("profile evidence handles useful aliases without substring matches", () => 
   const profile = normalizeProfile({ skills: ["SQL", "JavaScript", "Power BI", "Customer Service"] });
   expect(profileEvidence(profile, "Use PostgreSQL, JS, PowerBI and client support tools."))
     .toEqual(["JavaScript", "Power BI", "Customer Service"]);
+});
+
+test("recognizes a Go language skill without treating lowercase everyday 'go' as evidence", () => {
+  expect(suggestedSkills("I use Go to build APIs.")).toContain("Go");
+  expect(suggestedSkills("I go to the office each day.")).not.toContain("Go");
+  const profile = normalizeProfile({ skills: ["Go"] });
+  expect(profileEvidence(profile, "Go is required.")).toContain("Go");
+  expect(profileEvidence(profile, "You must go to the office.")).not.toContain("Go");
 });
 
 test("required skills are separated from preferred skills", () => {

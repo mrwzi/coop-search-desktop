@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { alignedTargetRoles, hasCountry, isKnownPostingDate, isRecentPosting, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
+import { alignedTargetRoles, hasCountry, isKnownPostingDate, isRecentPosting, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
 
 test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Treasury & Payment Solutions Strategy Internship", ["payments analyst"])).toEqual(["payments analyst"]);
@@ -16,6 +16,12 @@ test("matches related job titles across different employer wording", () => {
 test("recognizes country facets regardless of case", () => {
   expect(hasCountry({ countries: ["ca"] }, "CA")).toBe(true);
   expect(hasCountry({ countries: ["US"] }, "CA")).toBe(false);
+});
+
+test("matches common localized city names across profile and posting languages", () => {
+  expect(matchesHomeCity("Torino, Piemonte, Italia", "Turin, Italy")).toBe(true);
+  expect(matchesHomeCity("München, Germany", "Munich, Germany")).toBe(true);
+  expect(matchesHomeCity("Torino, Piemonte, Italia", "Rome, Italy")).toBe(false);
 });
 
 test("date-window filters exclude missing and malformed dates", () => {

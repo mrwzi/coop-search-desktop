@@ -3,7 +3,7 @@ import { extractText } from "unpdf";
 import { postingFacts, postingLink, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
 import { profileFromLinkedInText } from "./profileImport.ts";
-import { careerPathFor, hasCountry, isKnownPostingDate, isRecentPosting, samePosting } from "./matching.ts";
+import { careerPathFor, hasCountry, isKnownPostingDate, isRecentPosting, matchesHomeCity, samePosting } from "./matching.ts";
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
 import { evaluateJob } from "./evaluation.ts";
@@ -81,8 +81,7 @@ function inOntarioMarket(job: any) {
 function inProfileMarket(job: any, profile: SearchProfile) {
   if (profile.location.toLowerCase().includes("ontario")) return inOntarioMarket(job);
   const place = String(job.location || "").toLowerCase();
-  const city = profile.location.split(",")[0].trim().toLowerCase();
-  return Boolean(city && place.includes(city)) || (Boolean(profile.country) && job.work_mode === "remote" && hasCountry(job, profile.country));
+  return matchesHomeCity(profile.location, place) || (Boolean(profile.country) && job.work_mode === "remote" && hasCountry(job, profile.country));
 }
 
 const server = Bun.serve({
@@ -226,6 +225,7 @@ const server = Bun.serve({
       try {
         const profile = savedProfile()?.profile;
         if (!profile) return json({ error: "Add your career interests and profile before searching." }, 400);
+        if (!profile.location) return json({ error: "Add your city and country in your profile before searching." }, 400);
         const baseTerms = [...new Set(profileQueries(profile))].slice(0, 12);
         const requestedTerm = url.searchParams.get("term");
         const availableTerms = academicTerms();

@@ -64,6 +64,26 @@ export function hasCountry(job: { countries?: unknown }, countryCode: string) {
   return Array.isArray(job.countries) && job.countries.some(code => String(code).toUpperCase() === countryCode.toUpperCase());
 }
 
+const cityAliases: Record<string, string[]> = {
+  torino: ["torino", "turin"], roma: ["roma", "rome"], milano: ["milano", "milan"],
+  firenze: ["firenze", "florence"], venezia: ["venezia", "venice"], napoli: ["napoli", "naples"],
+  rome: ["rome", "roma"], turin: ["turin", "torino"], milan: ["milan", "milano"],
+  florence: ["florence", "firenze"], venice: ["venice", "venezia"], naples: ["naples", "napoli"],
+  munich: ["munich", "münchen", "munchen"], munchen: ["münchen", "munchen", "munich"],
+  cologne: ["cologne", "köln", "koln"], koln: ["köln", "koln", "cologne"],
+  vienna: ["vienna", "wien"], wien: ["wien", "vienna"], lisbon: ["lisbon", "lisboa"], lisboa: ["lisboa", "lisbon"],
+  prague: ["prague", "praha"], praha: ["praha", "prague"], warsaw: ["warsaw", "warszawa"], warszawa: ["warszawa", "warsaw"],
+};
+
+export function matchesHomeCity(homeLocation: string, jobLocation: string) {
+  const normalize = (value: string) => value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").trim();
+  const city = normalize(homeLocation.split(",")[0] || "");
+  const place = normalize(jobLocation);
+  if (!city) return false;
+  const variants = cityAliases[city] || [city];
+  return variants.some(value => new RegExp(`(?:^|[^a-z])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z])`, "i").test(place));
+}
+
 export function isKnownPostingDate(date: unknown) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(date)) return false;
   const parsed = new Date(date.slice(0, 10) + "T00:00:00Z");
