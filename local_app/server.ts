@@ -110,7 +110,7 @@ function linkedinPublicProfile(html: string, profileUrl: string) {
   const titleName = title.replace(/\s*[|·-]\s*LinkedIn.*$/i, "").replace(/^View\s+(.+?)['’]s profile.*$/i, "$1").split(/\s+[|·-]\s+/)[0].trim();
   const name = structured.name[0] || titleName;
   const publicText = [title, description, ...structured.description].join("\n");
-  const locationMatch = [...publicText.matchAll(/\b([\p{L}][\p{L}\p{M}.'’ -]{1,45},\s*(?:[\p{L}][\p{L}\p{M}.'’ -]{1,35},\s*)?(?:Canada|United States|United Kingdom|Australia|India|Germany|France|Netherlands|Ireland|Singapore|New Zealand|United Arab Emirates)\b/giu)].at(-1);
+  const locationMatch = [...publicText.matchAll(/\b([\p{L}][\p{L}\p{M}.'’ -]{1,45},\s*(?:[\p{L}][\p{L}\p{M}.'’ -]{1,35},\s*)?(?:Canada|United States|United Kingdom|Australia|India|Germany|France|Netherlands|Ireland|Singapore|New Zealand|United Arab Emirates))\b/giu)].at(-1);
   const profileText = [...new Set([
     ...structured.headline, title, description, ...structured.description,
     ...structured.experience, ...structured.education, ...structured.skills,

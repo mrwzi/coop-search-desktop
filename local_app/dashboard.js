@@ -64,6 +64,7 @@ async function saveProfile() {
   get("browser-profile-migration").hidden = true;
   seenPostings = new Set();
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
+  profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
   manualForm.elements.namedItem("location").value = activeProfile.location || "";
   showInitialState();
 }

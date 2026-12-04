@@ -75,7 +75,7 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary><span class="tool-title">Your search profile</span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p>Add your LinkedIn link. We’ll import the public details available and suggest career paths. LinkedIn may hide some sections from link-based imports.</p>
+      <p>Add your LinkedIn link to import the public details available and get career-path suggestions. LinkedIn may limit what it shares.</p>
       <form id="profile-form">
         <div class="import-row">
           <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
@@ -88,7 +88,7 @@
           <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
         </div>
         <details id="profile-details" class="profile-details">
-          <summary>Review imported details and finish setup</summary>
+          <summary>Review your profile details</summary>
           <div class="profile-fields">
             <label>Name <input name="name" placeholder="Your name"></label>
             <label>City and region <input name="location" placeholder="Your city, region, country" required></label>
@@ -101,7 +101,7 @@
                 <label>Public profile details <textarea name="profileText" rows="4" placeholder="Imported headline, About and experience"></textarea></label>
               </div>
             </details>
-            <button type="submit" class="secondary">Save profile to my account</button>
+            <button type="submit" class="secondary">Save profile on this computer</button>
           </div>
         </details>
       </form>

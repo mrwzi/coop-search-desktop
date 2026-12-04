@@ -15,6 +15,6 @@ The built-in ranking is local and explainable; it does not call a hosted AI mode
 
 The public LinkedIn and FreeHire sources can change or limit access. The portal adapter code comes from [community-portals](https://github.com/ai-job-search-dev/community-portals) under the included MIT notice. See `LICENSE` for the upstream project license.
 
-## Verify
+## For contributors
 
-From this folder run `bun install`, then `bun run start` to launch the no-account local app or `bun test` to run its tests. The same commands now work from the extracted project root. On Linux, also run `bash tests/linux-installer-smoke.sh` to verify the desktop-menu installer.
+The release download is the clean end-user package. The GitHub source repository also contains CI configuration and tests. To work on the source, clone the repository, run `cd local_app && bun install --frozen-lockfile && bun test`, then run `bash tests/linux-installer-smoke.sh` on Linux to check the desktop-menu installer.
