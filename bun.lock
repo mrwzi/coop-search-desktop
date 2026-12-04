@@ -1,0 +1,20 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "coop-search-desktop",
+    },
+    "local_app": {
+      "name": "coop-search",
+      "dependencies": {
+        "unpdf": "^2.2.3",
+      },
+    },
+  },
+  "packages": {
+    "coop-search": ["coop-search@workspace:local_app"],
+
+    "unpdf": ["unpdf@2.2.3", "", { "peerDependencies": { "@napi-rs/canvas": "^0.1.69 || ^1.0.0", "pdfjs-dist": "*" }, "optionalPeers": ["@napi-rs/canvas", "pdfjs-dist"] }, "sha512-fDdQW4Wh+fYow4W0/Cid+Hh4ql1hw3RxhpwXCVHrDzwOpcptqww5QejjssClz7l/srO1S8ObdYswXQbtg+bjbg=="],
+  }
+}

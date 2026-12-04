@@ -1,0 +1,11 @@
+{
+  "name": "coop-search-desktop",
+  "private": true,
+  "workspaces": [
+    "local_app"
+  ],
+  "scripts": {
+    "start": "bun run start-local.ts",
+    "test": "bun --cwd local_app test"
+  }
+}

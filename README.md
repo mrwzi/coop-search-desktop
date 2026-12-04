@@ -5,7 +5,7 @@ Search public job listings and compare them with a profile you save on your own 
 ## Start
 
 1. Install [Bun](https://bun.sh/docs/installation) once. It supports current Windows, macOS, and Linux on x64 and ARM64; check its documented OS and CPU requirements.
-2. Download the latest GitHub release. On Windows, double-click `start-windows.cmd`. On Kubuntu or another Linux desktop, open a terminal in the extracted folder and run `bash install-linux.sh` once. Then open **Co-op Search** from the application menu, or run `~/.local/bin/coop-search`. On macOS, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
+2. Download and extract the latest GitHub release. On Windows, double-click `start-windows.cmd`; it installs the app dependencies from the correct folder and opens the browser. On Kubuntu or another Linux desktop, open a terminal in the extracted folder and run `bash install-linux.sh` once. Then open **Co-op Search** from the application menu, or run `~/.local/bin/coop-search`. On macOS, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
 3. Open http://127.0.0.1:3211 if the browser did not open automatically. Keep the launcher window open while using the app.
 4. Add your LinkedIn link and review the imported details. LinkedIn may provide only a public preview; you can paste profile text or upload a LinkedIn PDF. Save your profile locally.
 
@@ -17,4 +17,4 @@ The public LinkedIn and FreeHire sources can change or limit access. The portal 
 
 ## Verify
 
-From this folder run `cd local_app && bun install --frozen-lockfile && bun test`. On Linux, also run `bash tests/linux-installer-smoke.sh` to verify the desktop-menu installer.
+From this folder run `bun install`, then `bun run start` to launch the no-account local app or `bun test` to run its tests. The same commands now work from the extracted project root. On Linux, also run `bash tests/linux-installer-smoke.sh` to verify the desktop-menu installer.
