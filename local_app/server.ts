@@ -249,7 +249,9 @@ const server = Bun.serve({
       const profile = normalizeProfile({ linkedinUrl: data.url });
       if (!profile.linkedinUrl) return json({ error: "Enter a valid linkedin.com/in/ profile link." }, 400);
       try {
-        const response = await fetch(profile.linkedinUrl, { signal: AbortSignal.timeout(8000), redirect: "error", headers: { "User-Agent": "Mozilla/5.0 (compatible; JobProfileImport/1.0)" } });
+        const response = await fetch(profile.linkedinUrl, { signal: AbortSignal.timeout(8000), redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; JobProfileImport/1.0)" } });
+        const finalHost = new URL(response.url).hostname;
+        if (finalHost !== "linkedin.com" && !finalHost.endsWith(".linkedin.com")) throw new Error("LinkedIn redirected outside its site");
         if (!response.ok) throw new Error("LinkedIn did not provide a public profile");
         const html = (await response.text()).slice(0, 300000);
         const imported = linkedinPublicProfile(html, profile.linkedinUrl);

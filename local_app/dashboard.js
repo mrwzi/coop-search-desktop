@@ -87,7 +87,8 @@ function applyImportedProfile(profile) {
 
 function clearImportedDetails() {
   for (const key of ["name", "location", "education", "skills", "targetRoles", "profileText"]) {
-    profileForm.elements.namedItem(key).value = "";
+    const field = profileForm.elements.namedItem(key);
+    if (field) field.value = "";
   }
 }
 

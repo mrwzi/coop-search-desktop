@@ -75,15 +75,15 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary><span class="tool-title">Your search profile</span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p>Add your LinkedIn link to import the public details available and get career-path suggestions. LinkedIn may limit what it shares.</p>
+      <p>Import the public profile details LinkedIn makes available and get career-path suggestions. LinkedIn may limit what a link can reveal.</p>
       <form id="profile-form">
         <div class="import-row">
           <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-          <button id="import-linkedin" type="button">Import profile</button>
+          <button id="import-linkedin" type="button">Import public profile</button>
         </div>
         <div id="pdf-fallback" class="pdf-fallback" hidden>
           <strong>LinkedIn only shared public details</strong>
-          <p>Your link is saved on this computer. LinkedIn may limit what the app can read. Add only any missing search details below; a résumé or LinkedIn PDF is optional.</p>
+          <p>LinkedIn may show only a small public preview. Add any missing location or career paths below, or import a résumé / LinkedIn PDF to fill in more details.</p>
           <label class="file-button" for="linkedin-pdf">Add résumé or LinkedIn PDF (optional)</label>
           <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
         </div>
@@ -98,12 +98,12 @@
               <div class="profile-extra-fields">
                 <label>Education <input name="education" placeholder="Your program and school"></label>
                 <label>Skills <textarea name="skills" rows="2" placeholder="Excel, customer service, payments"></textarea></label>
-                <label>Public profile details <textarea name="profileText" rows="4" placeholder="Imported headline, About and experience"></textarea></label>
               </div>
             </details>
             <button type="submit" class="secondary">Save profile on this computer</button>
           </div>
         </details>
+        <input type="hidden" name="profileText">
       </form>
       <p id="import-status" role="status"></p>
     </details>
