@@ -75,33 +75,32 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary><span class="tool-title">Your search profile</span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p>Your profile is used to compare your experience with each job. Add a LinkedIn link, then review the details it can provide.</p>
+      <p>Add your LinkedIn link. We’ll import the public details available and suggest career paths. LinkedIn may hide some sections from link-based imports.</p>
       <form id="profile-form">
         <div class="import-row">
           <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-          <button id="import-linkedin" type="button">Read LinkedIn link</button>
+          <button id="import-linkedin" type="button">Import profile</button>
         </div>
         <div id="pdf-fallback" class="pdf-fallback" hidden>
-          <strong>Finish from your LinkedIn profile</strong>
-          <p>Open your profile, copy the visible name, headline, About, Experience, Education and Skills, then paste them here. No PDF is needed.</p>
-          <label for="linkedin-text">LinkedIn profile text <textarea id="linkedin-text" rows="7" placeholder="Paste your LinkedIn profile details here"></textarea></label>
-          <button id="import-text" type="button">Use these details</button>
-          <details class="pdf-option">
-            <summary>Have a LinkedIn PDF instead?</summary>
-            <p>You can also upload a LinkedIn profile PDF. It is read for this import and is not saved by the server.</p>
-            <label class="file-button" for="linkedin-pdf">Add LinkedIn PDF</label>
-            <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
-          </details>
+          <strong>LinkedIn only shared public details</strong>
+          <p>Your link is saved on this computer. LinkedIn may limit what the app can read. Add only any missing search details below; a résumé or LinkedIn PDF is optional.</p>
+          <label class="file-button" for="linkedin-pdf">Add résumé or LinkedIn PDF (optional)</label>
+          <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
         </div>
         <details id="profile-details" class="profile-details">
-          <summary>Review or edit your details</summary>
+          <summary>Review imported details and finish setup</summary>
           <div class="profile-fields">
             <label>Name <input name="name" placeholder="Your name"></label>
             <label>City and region <input name="location" placeholder="Your city, region, country" required></label>
-            <label>Education <input name="education" placeholder="Your program and school"></label>
             <label>Roles to explore <textarea name="targetRoles" rows="2" placeholder="IT support, payments analyst, customer success" required></textarea></label>
-            <label>Verified skills <textarea name="skills" rows="2" placeholder="Python, customer service, payments"></textarea></label>
-            <label>Imported profile details <textarea name="profileText" rows="4" placeholder="Headline, About, experience, languages and certifications"></textarea></label>
+            <details class="profile-extra">
+              <summary>More profile details (optional)</summary>
+              <div class="profile-extra-fields">
+                <label>Education <input name="education" placeholder="Your program and school"></label>
+                <label>Skills <textarea name="skills" rows="2" placeholder="Excel, customer service, payments"></textarea></label>
+                <label>Public profile details <textarea name="profileText" rows="4" placeholder="Imported headline, About and experience"></textarea></label>
+              </div>
+            </details>
             <button type="submit" class="secondary">Save profile to my account</button>
           </div>
         </details>

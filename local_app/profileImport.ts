@@ -23,6 +23,18 @@ const sectionMatches = (line: string, ...names: string[]) => names
   .flatMap(name => sectionAliases[name.toLowerCase()] || [name.toLowerCase()])
   .includes(line.toLowerCase());
 const roleSignals: [RegExp, string][] = [
+  [/account(?:ing|ant)|bookkeep|payroll|accounts payable|accounts receivable/i, "accounting analyst"],
+  [/supply chain|logistics|procurement|inventory management/i, "supply chain analyst"],
+  [/human resources|\bhr\b|recruit(?:ment|ing)|talent acquisition/i, "human resources"],
+  [/digital marketing|marketing campaign|seo|social media|brand marketing/i, "marketing coordinator"],
+  [/communications|content writing|copywriting|public relations/i, "communications coordinator"],
+  [/user experience|\bux\b|\bui design|product design/i, "UX/UI designer"],
+  [/cyber ?security|information security|security operations|penetration test/i, "cybersecurity analyst"],
+  [/quality assurance|\bqa testing|software testing|test automation/i, "quality assurance analyst"],
+  [/system administrator|systems administration|network administrator/i, "systems administrator"],
+  [/project coordinator|project management|program coordination/i, "project coordinator"],
+  [/business development|account executive|sales representative|sales operations/i, "sales and business development"],
+  [/management consult|strategy consult|strategy analyst/i, "consulting analyst"],
   [/payment|stripe|paypal|fintech/i, "payments analyst"],
   [/business analys|business process/i, "business analyst"],
   [/operations|process improvement/i, "operations analyst"],

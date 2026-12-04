@@ -7,7 +7,7 @@ Search public job listings and compare them with a profile you save on your own 
 1. Install [Bun](https://bun.sh/docs/installation) once. It supports current Windows, macOS, and Linux on x64 and ARM64; check its documented OS and CPU requirements.
 2. Download and extract the latest GitHub release. On Windows, double-click `start-windows.cmd`; it installs the app dependencies from the correct folder and opens the browser. On Kubuntu or another Linux desktop, open a terminal in the extracted folder and run `bash install-linux.sh` once. Then open **Co-op Search** from the application menu, or run `~/.local/bin/coop-search`. On macOS, run `bash start-macos-linux.sh` from a terminal. The first launch installs the PDF reader dependency.
 3. Open http://127.0.0.1:3211 if the browser did not open automatically. Keep the launcher window open while using the app.
-4. Add your LinkedIn link and review the imported details. LinkedIn may provide only a public preview; you can paste profile text or upload a LinkedIn PDF. Save your profile locally.
+4. Add your LinkedIn link. The app imports the public details LinkedIn makes available and suggests career paths. If LinkedIn hides details, it asks only for the missing location or career paths; a résumé or LinkedIn PDF is optional for a fuller import. Save your profile locally.
 
 Your profile is stored in `local_app/data/profile.sqlite` on **your computer**. The Linux installer stores it under `~/.local/share/coop-search-desktop/local_app/data/profile.sqlite`. It is never committed to Git. Back up this file if you want to keep your profile. The app listens on loopback only. No automatic applications are submitted.
 

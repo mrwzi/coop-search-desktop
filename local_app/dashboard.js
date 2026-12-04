@@ -10,6 +10,7 @@ let searchLabel = "";
 let activeTermLabel = null;
 const profileForm = get("profile-form");
 const profileKey = "coop-search-profile-v2";
+const linkedinDraftKey = "coop-search-linkedin-draft-v1";
 let activeProfile = null;
 let signedInAccount = null;
 let localMode = false;
@@ -17,6 +18,10 @@ let seenPostings = new Set();
 let browserProfile = null;
 let recoveryNext = "app";
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
+try {
+  const savedLink = localStorage.getItem(linkedinDraftKey);
+  if (savedLink && profileForm.elements.namedItem("linkedinUrl")) profileForm.elements.namedItem("linkedinUrl").value = savedLink;
+} catch {}
 if (!browserProfile) {
   try {
     const previous = JSON.parse(localStorage.getItem("coop-search-profile-v1") || "null");
@@ -89,6 +94,7 @@ async function importLinkedIn() {
   const url = profileForm.elements.namedItem("linkedinUrl").value;
   const button = get("import-linkedin");
   button.disabled = true;
+  try { localStorage.setItem(linkedinDraftKey, url); } catch {}
   get("import-status").textContent = "Reading LinkedIn profile…";
   get("pdf-fallback").hidden = true;
   try {
@@ -100,10 +106,11 @@ async function importLinkedIn() {
     applyImportedProfile(data.profile || {});
     if (data.complete) {
       await saveProfile();
-      get("import-status").textContent = `Loaded ${activeProfile.name ? `${activeProfile.name}'s` : "your"} saved profile${data.updated ? ` (${new Date(data.updated).toLocaleDateString()})` : ""}. Review it after changing LinkedIn; the link does not sync automatically.`;
+      get("import-status").textContent = "Imported the public profile details and saved your search profile. Review the suggested career paths before searching.";
     } else {
       get("pdf-fallback").hidden = false;
-      get("import-status").textContent = data.message;
+      get("profile-details").open = true;
+      get("import-status").textContent = data.message || "LinkedIn shared only part of the profile. Add the missing location or career paths below to start matching jobs.";
     }
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
@@ -113,28 +120,8 @@ get("import-linkedin").addEventListener("click", importLinkedIn);
 profileForm.elements.namedItem("linkedinUrl").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); importLinkedIn(); }
 });
-
-get("import-text").addEventListener("click", async () => {
-  const button = get("import-text");
-  button.disabled = true;
-  get("import-status").textContent = "Reading the profile details you pasted…";
-  try {
-    const data = await request("/api/profile-text-import", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
-    });
-    clearImportedDetails();
-    applyImportedProfile(data.profile);
-    get("profile-details").open = true;
-    if (data.complete) {
-      await saveProfile();
-      get("pdf-fallback").hidden = true;
-      get("import-status").textContent = "Profile imported. Review the details below before searching; you can edit anything that looks wrong.";
-    } else {
-      get("import-status").textContent = data.message;
-    }
-  } catch (error) { get("import-status").textContent = error.message; }
-  finally { button.disabled = false; }
+profileForm.elements.namedItem("linkedinUrl").addEventListener("change", event => {
+  try { localStorage.setItem(linkedinDraftKey, event.target.value); } catch {}
 });
 
 get("linkedin-pdf").addEventListener("change", async event => {

@@ -84,7 +84,7 @@ export function normalizeProfile(input: Record<string, unknown>): SearchProfile 
   try {
     const url = new URL(linkedinUrl);
     if (!["linkedin.com", "www.linkedin.com"].includes(url.hostname) || !url.pathname.startsWith("/in/")) linkedinUrl = "";
-    else linkedinUrl = url.origin + url.pathname.replace(/\/+$/, "");
+    else linkedinUrl = "https://www.linkedin.com" + url.pathname.replace(/\/+$/, "");
   } catch { linkedinUrl = ""; }
   return {
     name: str("name", 120), linkedinUrl,

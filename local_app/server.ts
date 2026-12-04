@@ -45,6 +45,88 @@ async function importPdf(file: File, linkedinUrl = "") {
 
 const providerStatus = { LinkedIn: "ready", FreeHire: "ready" };
 
+function decodeHtml(value: string) {
+  return value.replace(/&#(?:x([\da-f]+)|(\d+));/gi, (_match, hex, decimal) => {
+    const code = Number.parseInt(hex || decimal, hex ? 16 : 10);
+    return Number.isFinite(code) && code >= 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+      ? String.fromCodePoint(code) : " ";
+  }).replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+}
+
+function readTagAttributes(tag: string) {
+  const attributes: Record<string, string> = {};
+  for (const match of tag.matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+    attributes[match[1].toLowerCase()] = decodeHtml(match[2] ?? match[3] ?? match[4] ?? "");
+  }
+  return attributes;
+}
+
+function linkedinPublicProfile(html: string, profileUrl: string) {
+  const meta = new Map<string, string>();
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attributes = readTagAttributes(match[0]);
+    const key = (attributes.property || attributes.name || "").toLowerCase();
+    if (key && attributes.content && !meta.has(key)) meta.set(key, attributes.content);
+  }
+  const structured: Record<string, string[]> = { name: [], headline: [], description: [], location: [], education: [], experience: [], skills: [] };
+  const asText = (value: unknown): string[] => {
+    if (typeof value === "string") return [decodeHtml(value)];
+    if (Array.isArray(value)) return value.flatMap(asText);
+    if (value && typeof value === "object") {
+      const item = value as Record<string, unknown>;
+      return asText(item.name ?? item.addressLocality ?? item.addressRegion ?? item.addressCountry ?? item.jobTitle ?? item.description);
+    }
+    return [];
+  };
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (!value || typeof value !== "object") return;
+    const item = value as Record<string, unknown>;
+    const types = asText(item["@type"]).join(" ").toLowerCase();
+    if (types.includes("person") || item.jobTitle || item.alumniOf || item.knowsAbout) {
+      structured.name.push(...asText(item.name));
+      structured.headline.push(...asText(item.headline), ...asText(item.jobTitle));
+      structured.description.push(...asText(item.description));
+      const address = item.address;
+      if (address && typeof address === "object" && !Array.isArray(address)) {
+        const fields = address as Record<string, unknown>;
+        const parts = [fields.addressLocality, fields.addressRegion, fields.addressCountry]
+          .flatMap(asText).filter(Boolean);
+        structured.location.push(parts.join(", "));
+      } else structured.location.push(...asText(address));
+      structured.education.push(...asText(item.alumniOf));
+      structured.experience.push(...asText(item.worksFor));
+      structured.skills.push(...asText(item.knowsAbout));
+    }
+    for (const child of Object.values(item)) visit(child);
+  };
+  for (const match of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { visit(JSON.parse(match[1])); } catch { /* Ignore malformed public structured data. */ }
+  }
+  const pageTitle = decodeHtml(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "");
+  const title = meta.get("og:title") || meta.get("twitter:title") || pageTitle;
+  const description = meta.get("og:description") || meta.get("description") || meta.get("twitter:description") || "";
+  const titleName = title.replace(/\s*[|·-]\s*LinkedIn.*$/i, "").replace(/^View\s+(.+?)['’]s profile.*$/i, "$1").split(/\s+[|·-]\s+/)[0].trim();
+  const name = structured.name[0] || titleName;
+  const publicText = [title, description, ...structured.description].join("\n");
+  const locationMatch = [...publicText.matchAll(/\b([\p{L}][\p{L}\p{M}.'’ -]{1,45},\s*(?:[\p{L}][\p{L}\p{M}.'’ -]{1,35},\s*)?(?:Canada|United States|United Kingdom|Australia|India|Germany|France|Netherlands|Ireland|Singapore|New Zealand|United Arab Emirates)\b/giu)].at(-1);
+  const profileText = [...new Set([
+    ...structured.headline, title, description, ...structured.description,
+    ...structured.experience, ...structured.education, ...structured.skills,
+  ].map(decodeHtml).filter(value => value && !/^LinkedIn$/i.test(value)))].join("\n").slice(0, 30000);
+  const profile = profileFromLinkedInText([name, ...structured.headline, description, ...structured.experience,
+    "Education", ...structured.education, "Top Skills", ...structured.skills].join("\n"), profileUrl);
+  if ((!profile.name || /^LinkedIn$/i.test(profile.name)) && !profileText) throw new Error("No public profile details available");
+  if (name && !/^LinkedIn$/i.test(name)) profile.name = name;
+  if (structured.location.some(Boolean)) profile.location = [...new Set(structured.location.filter(Boolean))].join(", ").slice(0, 120);
+  else if (locationMatch?.[1]) profile.location = locationMatch[1].trim().slice(0, 120);
+  if (structured.education.length) profile.education = [...new Set(structured.education)].join("; ").slice(0, 500);
+  if (structured.skills.length) profile.skills = [...new Set([...(profile.skills || []), ...structured.skills])].slice(0, 30);
+  profile.profileText = profileText;
+  return profile;
+}
+
 async function inBatches<T, R>(items: T[], operation: (item: T) => Promise<R>) {
   const outcomes: PromiseSettledResult<R>[] = [];
   for (let start = 0; start < items.length; start += 5) {
@@ -170,36 +252,21 @@ const server = Bun.serve({
         const response = await fetch(profile.linkedinUrl, { signal: AbortSignal.timeout(8000), redirect: "error", headers: { "User-Agent": "Mozilla/5.0 (compatible; JobProfileImport/1.0)" } });
         if (!response.ok) throw new Error("LinkedIn did not provide a public profile");
         const html = (await response.text()).slice(0, 300000);
-        const unescape = (value: string) => value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-        const metadata = [...html.matchAll(/<meta\s+[^>]*>/gi)].map(match => match[0]);
-        const meta = (key: string) => {
-          const tag = metadata.find(value => new RegExp(`(?:name|property)=["']${key}["']`, "i").test(value));
-          return unescape(tag && /content=["']([^"']*)["']/i.exec(tag)?.[1] || "");
-        };
-        const title = meta("og:title") || unescape(/<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1] || "");
-        const summary = meta("og:description") || meta("description");
-        if (!summary && !title) throw new Error("No public profile details available");
-        const name = title.split(/\s[-|]\s/)[0]?.trim() || "";
-        const imported = profileFromLinkedInText([name, title, summary].join("\n"), profile.linkedinUrl);
-        if (name && !/^LinkedIn$/i.test(name)) imported.name = name;
-        return json({ profile: imported, source: "public LinkedIn preview", complete: false, message: "LinkedIn shared only a public preview. Copy your profile text below to include your experience, education, and skills." });
+        const imported = linkedinPublicProfile(html, profile.linkedinUrl);
+        const complete = Boolean(imported.location && imported.targetRoles?.length);
+        const missing = [!imported.location && "your city or preferred job location", !imported.targetRoles?.length && "career paths to explore"].filter(Boolean);
+        return json({
+          profile: imported,
+          source: "public LinkedIn profile",
+          complete,
+          missing,
+          message: complete
+            ? "Imported the public profile details available from LinkedIn. Review your suggested career paths."
+            : `LinkedIn only shared public profile details. Add ${missing.join(" and ")} below to start matching. A résumé or LinkedIn PDF is optional for a fuller import.`,
+        });
       } catch {
-        return json({ profile: { linkedinUrl: profile.linkedinUrl }, complete: false, source: "link only", message: "LinkedIn did not share full details from this link. Copy your profile text below to finish setup." });
+        return json({ profile: { linkedinUrl: profile.linkedinUrl }, complete: false, source: "link only", missing: ["your city or preferred job location", "career paths to explore"], message: "LinkedIn did not make profile details public to this request. Your link is saved; add your location and career paths below. You can optionally upload a résumé or LinkedIn PDF for a fuller import." });
       }
-    }
-    if (url.pathname === "/api/profile-text-import" && request.method === "POST") {
-      const data = await request.json().catch(() => ({})) as { text?: unknown; linkedinUrl?: unknown };
-      if (typeof data.text !== "string" || data.text.trim().length < 80 || data.text.length > 50000) {
-        return json({ error: "Paste at least 80 characters of LinkedIn profile text (maximum 50,000)." }, 400);
-      }
-      const linkedinUrl = normalizeProfile({ linkedinUrl: data.linkedinUrl }).linkedinUrl;
-      const profile = profileFromLinkedInText(data.text, linkedinUrl);
-      if (!profile.name && !profile.education && !profile.skills?.length && !profile.targetRoles?.length) {
-        return json({ error: "Could not identify profile details. Copy your name, headline, About, experience, education, and skills from your LinkedIn profile." }, 400);
-      }
-      const complete = Boolean(profile.name && profile.location && profile.targetRoles?.length);
-      return json({ profile, source: "pasted LinkedIn text", complete,
-        message: complete ? "Profile details imported. Review them before searching." : "Some details were not found. Review your name, location, and career paths before searching." });
     }
     if (url.pathname === "/api/profile-pdf-import" && request.method === "POST") {
       try {
