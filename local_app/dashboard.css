@@ -137,8 +137,8 @@ button.secondary:hover { background: #dfeaff; }
 .file-button { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 14px; border-radius: 9px; background: var(--blue); color: #fff; cursor: pointer; font-size: .84rem; font-weight: 700; }
 .file-button:hover { background: var(--blue-dark); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.manual form { display: grid; grid-template-columns: 1.2fr 1.1fr .8fr 1fr; align-items: end; gap: 12px; margin-top: 18px; }
-.manual form button { grid-column: 1 / -1; justify-self: start; }
+.manual form { display: grid; grid-template-columns: 1.2fr 1.1fr .8fr 1fr auto; align-items: end; gap: 12px; margin-top: 18px; }
+.manual form button { justify-self: stretch; white-space: nowrap; }
 
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 23px; }
 .results-area { min-width: 0; }
@@ -185,10 +185,11 @@ h2 { margin: 0; letter-spacing: -.035em; }
 .match-factors p { margin: 8px 0 0; color: var(--muted); font-size: .74rem; }
 .posting { flex: 0 0 auto; min-height: 39px; padding: 8px 13px; font-size: .84rem; }
 .no-link { color: var(--muted); font-size: .84rem; }
-.empty { position: relative; display: grid; justify-items: center; padding: 45px 22px; text-align: center; }
-.empty::before { content: "⌕"; display: grid; place-items: center; width: 53px; height: 53px; margin-bottom: 14px; border-radius: 16px; background: var(--blue-soft); color: var(--blue); font-size: 34px; font-weight: 400; }
+.empty { position: relative; display: grid; justify-items: center; padding: 29px 22px; text-align: center; }
+.empty::before { content: "⌕"; display: grid; place-items: center; width: 43px; height: 43px; margin-bottom: 11px; border-radius: 14px; background: var(--blue-soft); color: var(--blue); font-size: 29px; font-weight: 400; }
 .empty strong { font-size: 1.02rem; }
 .empty p { max-width: 48ch; margin: 5px 0 0; color: var(--muted); font-size: .88rem; }
+.empty-action { min-height: 39px; margin-top: 14px; padding: 8px 15px; font-size: .85rem; }
 .empty.error { border-color: #eebdbd; }
 .empty.error::before { content: "!"; background: #fff0ee; color: #b74040; font-size: 26px; }
 
@@ -213,7 +214,7 @@ h2 { margin: 0; letter-spacing: -.035em; }
   .hero-intro h1 { max-width: 16ch; }
   .hero-search { max-width: 720px; }
   .manual form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .manual form button { align-self: end; }
+  .manual form button { grid-column: 1 / -1; justify-self: start; }
 }
 @media (max-width: 790px) {
   .auth-screen { grid-template-columns: 1fr; max-width: 540px; }

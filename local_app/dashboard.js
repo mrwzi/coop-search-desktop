@@ -59,13 +59,8 @@ async function saveProfile() {
   get("browser-profile-migration").hidden = true;
   seenPostings = new Set();
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
-  get("profile-name").textContent = activeProfile.name || "Your profile";
   manualForm.elements.namedItem("location").value = activeProfile.location || "";
-  const roleCount = Array.isArray(activeProfile.targetRoles) ? activeProfile.targetRoles.length : activeProfile.targetRoles.split(/[,\n;]+/).filter(Boolean).length;
-  get("profile-note").textContent = `Searching across ${roleCount} career paths near ${activeProfile.location}.`;
-  const link = externalUrl(activeProfile.linkedinUrl);
-  get("profile-link").hidden = !link;
-  if (link) get("profile-link").href = link;
+  showInitialState();
 }
 
 profileForm.addEventListener("submit", async event => {
@@ -190,6 +185,35 @@ async function request(path, options) {
 function empty(title, description, error = false) {
   results.innerHTML = `<div class="empty panel${error ? " error" : ""}">
     <strong>${escapeHtml(title)}</strong><p>${escapeHtml(description)}</p></div>`;
+}
+
+function showInitialState() {
+  if (jobs.length) return;
+  const hasProfile = Boolean(activeProfile);
+  const panel = document.createElement("div");
+  panel.className = "empty panel ready-state";
+  const title = document.createElement("strong");
+  title.textContent = hasProfile ? "Ready to find your matches?" : "Set up your profile for personalized matches";
+  const description = document.createElement("p");
+  description.textContent = hasProfile
+    ? "Your profile is ready. Choose a work term above and start the search."
+    : "Add your LinkedIn profile above to compare jobs with your experience, or search for a specific role.";
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "empty-action";
+  action.textContent = hasProfile ? "Find matches" : "Set up my profile";
+  action.addEventListener("click", () => {
+    if (hasProfile) matchForm.requestSubmit();
+    else {
+      get("profile-setup").open = true;
+      get("profile-setup").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+  panel.append(title, description, action);
+  results.replaceChildren(panel);
+  get("scan-summary").textContent = hasProfile
+    ? "Profile ready · choose a work term and search."
+    : "Add a profile to get personalized matches, or search a role below.";
 }
 
 function list(title, items = []) {
@@ -499,30 +523,22 @@ async function loadAccountProfile() {
   const profile = await request("/api/profile");
   if (profile.profileRequired) {
     manualForm.elements.namedItem("location").value = "";
-    get("profile-name").textContent = "Your profile";
-    get("profile-note").textContent = "Add your LinkedIn link and career interests to start matching.";
     get("profile-state").textContent = "Set up your profile";
-    get("profile-link").hidden = true;
     get("profile-setup").open = true;
     if (browserProfile?.location && browserProfile?.targetRoles) {
       applyImportedProfile(browserProfile);
       manualForm.elements.namedItem("location").value = browserProfile.location;
       get("profile-details").open = true;
       get("browser-profile-migration").hidden = false;
-      get("profile-note").textContent = localMode ? "A profile is ready to save on this computer." : "A profile is ready to save to your account.";
       get("import-status").textContent = localMode ? "Review the details, then save this profile on this computer." : "Review the details, then save this profile to your account.";
     }
   } else {
     applyImportedProfile(profile);
     activeProfile = profile;
     manualForm.elements.namedItem("location").value = profile.location || "";
-    get("profile-name").textContent = profile.name || "Your profile";
-    get("profile-note").textContent = `${localMode ? "Saved on this computer" : "Saved to your account"} · ${profile.targetRoles?.length || 0} career paths`;
     get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
-    const link = externalUrl(profile.linkedinUrl);
-    get("profile-link").hidden = !link;
-    if (link) get("profile-link").href = link;
   }
+  showInitialState();
   showApp();
 }
 
