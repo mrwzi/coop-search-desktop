@@ -15,6 +15,7 @@
 - Shows the time this app first detected a watched listing separately from the posting time supplied by the source.
 - Makes profile setup explicitly optional, adds a direct skip-to-role-search action, and tucks PDF import under an optional disclosure.
 - Fixes Windows startup when PowerShell is missing from the PATH by locating Windows PowerShell directly.
+- Fixes Windows port selection so the launcher can reliably start the app when older copies are running.
 - Simplifies the extracted download: the launchers are at the top level and all app files are grouped inside **App**.
 
 ## Install

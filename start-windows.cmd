@@ -31,7 +31,17 @@ if not exist "%POWERSHELL_EXE%" (
 
 rem Always reserve a fresh port so an older server cannot serve its stale UI.
 set "JOB_ENGINE_PORT="
-for /f "delims=" %%P in ('"%POWERSHELL_EXE%" -NoProfile -ExecutionPolicy Bypass -File "%PORT_HELPER%"') do if not defined JOB_ENGINE_PORT set "JOB_ENGINE_PORT=%%P"
+set "PORT_RESULT_FILE=%TEMP%\coop-search-port-%RANDOM%-%RANDOM%.txt"
+"%POWERSHELL_EXE%" -NoProfile -ExecutionPolicy Bypass -File "%PORT_HELPER%" > "%PORT_RESULT_FILE%"
+if errorlevel 1 (
+  del /q "%PORT_RESULT_FILE%" >nul 2>&1
+  echo Co-op Search could not find a free local web address. Your other apps were left alone.
+  echo Close another Co-op Search window and try again.
+  pause
+  exit /b 1
+)
+set /p JOB_ENGINE_PORT=<"%PORT_RESULT_FILE%"
+del /q "%PORT_RESULT_FILE%" >nul 2>&1
 if not defined JOB_ENGINE_PORT (
   echo Co-op Search could not find a free local web address. Your other apps were left alone.
   echo Close another Co-op Search window and try again.
@@ -68,7 +78,7 @@ if not exist "%APP_DIR%\node_modules\unpdf" (
 )
 set "JOB_ENGINE_LOCAL=1"
 set "JOB_ENGINE_HOST=127.0.0.1"
-start "" /min "%POWERSHELL_EXE%" -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.21' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
+start "" /min "%POWERSHELL_EXE%" -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.22' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
 echo Co-op Search runs while this window stays open. Press Ctrl+C to stop.
 pushd "%APP_DIR%"
 "%BUN_EXE%" run server.ts
