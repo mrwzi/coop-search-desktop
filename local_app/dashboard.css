@@ -91,6 +91,14 @@ h1 span { color: #a3e7dc; }
 .include-unconfirmed input { flex: 0 0 auto; width: 17px; min-height: 17px; height: 17px; margin: 0; accent-color: var(--blue); }
 .match-controls button { grid-column: 1 / -1; width: 100%; margin-top: 3px; }
 .term-status { margin: 12px 0 0; color: var(--muted); font-size: .78rem; }
+.watch-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 14px; margin-top: 15px; padding: 12px 14px; border: 1px solid #dce6ef; border-radius: 13px; background: #f8faff; }
+.watch-toggle { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.watch-toggle input { flex: 0 0 auto; width: 17px; min-height: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--blue); }
+.watch-toggle span { display: grid; gap: 2px; }
+.watch-toggle strong { color: var(--ink); font-size: .84rem; }
+.watch-toggle small { color: var(--muted); font-size: .75rem; font-weight: 450; }
+.watch-controls > button { grid-column: 2; grid-row: 1; min-height: 38px; padding: 7px 12px; font-size: .8rem; }
+.watch-controls > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .75rem; }
 
 label { display: grid; gap: 7px; color: var(--ink); font-size: .81rem; font-weight: 700; }
 input, select, textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px 13px; border: 1px solid #cddae1; border-radius: 11px; background: #fff; color: var(--ink); font-size: .9rem; font-weight: 450; transition: border-color .16s ease, box-shadow .16s ease; }
@@ -237,6 +245,8 @@ h2 { margin: 0; letter-spacing: -.035em; }
   .hero-search { padding: 20px 16px; }
   .match-controls, .manual form, .filters, .import-row, .profile-fields, .context { grid-template-columns: 1fr; }
   .match-controls button, .manual form button, .import-row button { width: 100%; }
+  .watch-controls { grid-template-columns: 1fr; }
+  .watch-controls > button { grid-column: 1; grid-row: auto; }
   .profile-extra-fields { grid-template-columns: 1fr; }
   .tool-grid { margin-bottom: 32px; }
   .tool-grid > details { padding: 17px; }

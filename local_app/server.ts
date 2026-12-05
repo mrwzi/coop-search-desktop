@@ -302,12 +302,14 @@ const server = Bun.serve({
         if (requestedTerm && !targetTerm) return json({ error: "Choose an available work term." }, 400);
         const requestedDays = url.searchParams.get("days") || "all";
         if (!["all", "1", "7", "14", "30"].includes(requestedDays)) return json({ error: "Choose a valid posting-date window." }, 400);
+        const watchMode = url.searchParams.get("watch") === "1";
+        if (url.searchParams.has("watch") && !["0", "1"].includes(url.searchParams.get("watch") || "")) return json({ error: "Choose a valid fresh-check option." }, 400);
         const source = url.searchParams.get("source") || "all";
         if (!["all", "linkedin", "other"].includes(source)) return json({ error: "Choose a valid job-site option." }, 400);
         const useLinkedIn = source !== "other";
         const useOther = source !== "linkedin";
         if (source === "other" && !profile.country) return json({ error: "Other job sites need a supported country in your profile." }, 400);
-        const forceFresh = requestedDays === "1" || url.searchParams.get("fresh") === "1";
+        const forceFresh = watchMode || requestedDays === "1" || url.searchParams.get("fresh") === "1";
         const age = forceFresh ? "1" : requestedDays;
         const termYear = targetTerm?.label.match(/\d{4}/)?.[0];
         const seasons = targetTerm?.label.startsWith("Spring / Summer") ? ["Spring", "Summer"]
@@ -381,7 +383,7 @@ const server = Bun.serve({
         ];
         const shortlist = [...new Set(shortlistPool)].slice(0, 60);
         let linkedinDetailCount = 0;
-        const detailPlan = shortlist.map(job => ({ job, fetchDetail: job.sourcePortal === "LinkedIn" && linkedinDetailCount++ < 20 }));
+        const detailPlan = shortlist.map(job => ({ job, fetchDetail: job.sourcePortal === "LinkedIn" && linkedinDetailCount++ < (watchMode ? 5 : 20) }));
         const detailRuns = await inBatches(detailPlan, async ({ job, fetchDetail }) => {
           if (!fetchDetail) return job;
           try {
@@ -407,7 +409,7 @@ const server = Bun.serve({
         const sourceCounts = ranked.reduce((acc: Record<string, number>, job: any) => { acc[job.sourcePortal] = (acc[job.sourcePortal] || 0) + 1; return acc; }, {});
         const sources = [...new Set(found.map((job: any) => job.sourcePortal).filter(Boolean))];
         const detailedCount = ranked.filter(job => job.match.fullDetail).length;
-        const value = { meta: { count: ranked.length, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, cached: false }, results: ranked };
+        const value = { meta: { count: ranked.length, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, watchScan: watchMode, cached: false }, results: ranked };
         if (!forceFresh) matchCache.set(cacheKey, { at: Date.now(), value });
         return json(value);
       } catch (error) {

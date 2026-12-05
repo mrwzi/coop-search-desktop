@@ -37,6 +37,7 @@ test("local edition saves a profile without an account across restarts", async (
     const profile = { name: "Local User", location: "Waterloo, Ontario, Canada", targetRoles: ["operations analyst"], skills: ["Excel"] };
     expect((await call("/api/profile", "PUT", profile)).status).toBe(200);
     expect((await call("/api/profile")).data.name).toBe("Local User");
+    expect((await call("/api/match?watch=invalid", "POST", {})).status).toBe(400);
     expect((await call("/api/profile", "PUT", profile, "https://elsewhere.example")).status).toBe(403);
     child.kill();
     await child.exited;

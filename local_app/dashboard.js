@@ -17,6 +17,8 @@ let localMode = false;
 let seenPostings = new Set();
 let browserProfile = null;
 let recoveryNext = "app";
+const watchIntervalMs = 60 * 60 * 1000;
+let watchEnabled = false;
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
 try {
   const savedLink = localStorage.getItem(linkedinDraftKey);
@@ -66,6 +68,7 @@ async function saveProfile() {
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
   profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
   manualForm.elements.namedItem("location").value = activeProfile.location || "";
+  configureWatcher();
   showInitialState();
 }
 
@@ -91,6 +94,74 @@ function clearImportedDetails() {
     if (field) field.value = "";
   }
 }
+
+function watchStorageKey(kind) {
+  const scope = signedInAccount?.id || activeProfile?.linkedinUrl || activeProfile?.name || "local-profile";
+  return `coop-search-watch-v1:${scope}:${kind}`;
+}
+
+function watchStatus(message) {
+  get("watch-status").textContent = message;
+}
+
+function configureWatcher(checkOnOpen = false, forceCheck = false) {
+  const enabled = Boolean(activeProfile) && localStorage.getItem(watchStorageKey("enabled")) === "true";
+  watchEnabled = enabled;
+  get("watch-controls").hidden = !activeProfile;
+  get("watch-enabled").checked = enabled;
+  if (!activeProfile) return;
+  const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
+  if (!enabled) {
+    watchStatus("Automatic checks are off. Use “Check now” for a one-time fresh scan.");
+    return;
+  }
+  watchStatus(lastScan
+    ? `Watching this profile. Last checked ${new Date(lastScan).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; next check is due within an hour.`
+    : "Watching this profile. Checking for new matches now.");
+  if (checkOnOpen && (forceCheck || !lastScan || Date.now() - lastScan >= watchIntervalMs)) void checkForNewJobs(false);
+}
+
+async function checkForNewJobs(manual = false) {
+  if (!activeProfile) {
+    watchStatus("Add and save a profile before checking for matches.");
+    return;
+  }
+  if (!manual && (!watchEnabled || document.hidden)) return;
+  if (busy) {
+    watchStatus("A search is already running. The next check will retry automatically.");
+    return;
+  }
+  localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
+  try { await refreshTerms(); }
+  catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
+  const params = new URLSearchParams();
+  if (term.value) params.set("term", term.value);
+  // Keep a 7-day overlap so brief downtime or delayed provider listings do not
+  // make an opening disappear before the next hourly check.
+  params.set("days", "7");
+  params.set("source", get("source").value);
+  params.set("watch", "1");
+  params.set("fresh", "1");
+  await search(matchForm, "/api/match", params);
+}
+
+get("watch-enabled").addEventListener("change", event => {
+  watchEnabled = Boolean(activeProfile) && event.target.checked;
+  localStorage.setItem(watchStorageKey("enabled"), String(watchEnabled));
+  configureWatcher(watchEnabled, watchEnabled);
+});
+get("watch-now").addEventListener("click", () => { void checkForNewJobs(true); });
+setInterval(() => {
+  if (!watchEnabled || document.hidden) return;
+  const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
+  if (!lastScan || Date.now() - lastScan >= watchIntervalMs) void checkForNewJobs(false);
+}, 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && watchEnabled) {
+    const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
+    if (!lastScan || Date.now() - lastScan >= watchIntervalMs) void checkForNewJobs(false);
+  }
+});
 
 async function importLinkedIn() {
   const url = profileForm.elements.namedItem("linkedinUrl").value;
@@ -347,6 +418,10 @@ async function search(form, path, params) {
   buttons.forEach(button => { button.disabled = true; });
   const button = form.querySelector("button");
   const buttonText = button.innerHTML;
+  const watchScan = params.get("watch") === "1";
+  const watchButton = get("watch-now");
+  let firstSeenRun = false;
+  if (watchScan) { watchButton.disabled = true; watchButton.textContent = "Checking…"; }
   button.textContent = "Searching…";
   get("filters").hidden = true;
   get("sort-wrap").hidden = true;
@@ -361,6 +436,7 @@ async function search(form, path, params) {
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: activeProfile }) }
       : undefined;
     const data = await request(path + "?" + params, options);
+    if (watchScan) localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
     jobs = data.results || [];
     activeTermLabel = data.meta?.targetTerm?.label || null;
     for (const job of jobs) {
@@ -375,6 +451,7 @@ async function search(form, path, params) {
       const seenKey = "coop-search-seen-v2:" + scope + ":" + (data.meta?.targetTerm?.key || "all-career-matches") + ":" + (data.meta?.sourceSelection || "all");
       let previous = [];
       const hasPreviousScan = localStorage.getItem(seenKey) !== null;
+      firstSeenRun = !hasPreviousScan;
       try { previous = JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch {}
       seenPostings = new Set(previous);
       for (const job of jobs) {
@@ -401,6 +478,14 @@ async function search(form, path, params) {
       : data.meta?.sourceSelection === "other" ? "Other job sites only" : "All job sites";
     const sourceSummary = ` · Sources: ${sourceCounts.LinkedIn || 0} LinkedIn, ${sourceCounts.FreeHire || 0} company listings${sourceCounts.AutoJob ? `, ${sourceCounts.AutoJob} AutoJob` : ""}`;
     searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + ` · ${sourceChoice}` + termCounts + sourceSummary + screened + detailed + unknownDates + warning;
+    if (watchScan) {
+      const newCount = jobs.filter(job => job.isNew).length;
+      const checked = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const summary = firstSeenRun
+        ? `${jobs.length} matches found on the first check. Later checks will flag new matches.`
+        : newCount ? `${newCount} new match${newCount === 1 ? "" : "es"} found.` : "No new matches found.";
+      watchStatus(`${summary} Checked at ${checked}.`);
+    }
     configureResults();
     if (!jobs.length) {
       get("scan-summary").textContent = searchLabel;
@@ -413,10 +498,12 @@ async function search(form, path, params) {
     activeTermLabel = null;
     get("scan-summary").textContent = "Search interrupted";
     empty("Could not complete the search", error.message, true);
+    if (watchScan) watchStatus(`Check failed: ${error.message}. It will retry on the next hourly check.`);
   } finally {
     busy = false;
     button.innerHTML = buttonText;
     buttons.forEach(item => { item.disabled = false; });
+    if (watchScan) { watchButton.disabled = false; watchButton.textContent = "Check now"; }
     results.removeAttribute("aria-busy");
     render();
     loadProviders().catch(() => {});
@@ -461,14 +548,14 @@ function refreshTerms() {
         .replace("September–December", "Sep–Dec");
       return new Option(`${item.label} · ${months}${index === 0 ? " (next)" : ""}`, item.key);
     });
-    choices.push(new Option("Explore roles (no term filter)", ""));
+    choices.push(new Option("All profile matches · no term filter", ""));
     term.replaceChildren(...choices);
     const stillAvailable = previous === "" || terms.some(item => item.key === previous);
     term.value = stillAvailable ? previous : terms[0].key;
     get("include-unconfirmed-wrap").hidden = !term.value;
     get("term-status").textContent = !stillAvailable && previous !== "next"
       ? "The selected term ended. The next upcoming term is now selected."
-      : "Only upcoming terms appear here. Jobs without a confirmed term are hidden unless you include them.";
+      : "Choose a term for co-op / internship roles, or all profile matches for roles without a term filter. Unconfirmed term matches stay hidden unless included.";
   }).finally(() => { termRefresh = null; });
   return termRefresh;
 }
@@ -527,6 +614,7 @@ async function loadAccountProfile() {
     manualForm.elements.namedItem("location").value = profile.location || "";
     get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
   }
+  configureWatcher(Boolean(activeProfile));
   showInitialState();
   showApp();
 }

@@ -42,7 +42,7 @@
           <label>Work term
             <select id="term" name="term">
               <option value="next">Loading upcoming terms…</option>
-              <option value="">Explore roles (no term filter)</option>
+              <option value="">All profile matches · no term filter</option>
             </select>
           </label>
           <label>Posted within
@@ -68,6 +68,11 @@
           <button type="submit">Find matches <span aria-hidden="true">↗</span></button>
         </form>
         <p id="term-status" class="term-status" role="status">Only upcoming work terms appear here.</p>
+        <div id="watch-controls" class="watch-controls" hidden>
+          <label class="watch-toggle"><input id="watch-enabled" type="checkbox"><span><strong>Check for new matches</strong><small>Checks recent jobs once an hour while this page is open.</small></span></label>
+          <button id="watch-now" class="secondary" type="button">Check now</button>
+          <p id="watch-status" role="status">Automatic checks are off.</p>
+        </div>
       </div>
     </section>
 
