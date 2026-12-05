@@ -55,7 +55,7 @@ if not exist "%APP_DIR%\node_modules\unpdf" (
 )
 set "JOB_ENGINE_LOCAL=1"
 set "JOB_ENGINE_HOST=127.0.0.1"
-start "" /min powershell -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.18' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
+start "" /min powershell -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.19' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
 echo Co-op Search runs while this window stays open. Press Ctrl+C to stop.
 pushd "%APP_DIR%"
 "%BUN_EXE%" run server.ts

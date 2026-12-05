@@ -1,6 +1,6 @@
 {
   "name": "coop-search",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "private": true,
   "scripts": {
     "start": "bun run server.ts",

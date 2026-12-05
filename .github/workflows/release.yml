@@ -30,6 +30,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: local_app
       - name: Build clean desktop download
         run: |
           mkdir -p "dist/package/Co-op Search"
@@ -45,7 +48,10 @@ jobs:
           mv "$package/.agents/skills/freehire-search/cli" "$package/engine/skills/freehire-search/cli"
           rm -rf "$package/.agents"
           find "$package/local_app" -type f -name '*.test.ts' -delete
+          mkdir -p "$package/local_app/node_modules"
+          cp -Lr local_app/node_modules/unpdf "$package/local_app/node_modules/unpdf"
           test -f "$package/start-windows.vbs"
+          test -f "$package/local_app/node_modules/unpdf/dist/index.mjs"
           test -f "$package/engine/skills/linkedin-search/cli/src/cli.ts"
           test -f "$package/engine/skills/freehire-search/cli/src/cli.ts"
           test ! -e "$package/.github"
