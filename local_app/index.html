@@ -29,20 +29,19 @@
     <details id="account-panel" class="account-panel panel" hidden><summary>Account settings</summary><p id="account-email"></p><p>Your saved profile is private to this account.</p><form id="password-form"><label>Current password <input name="currentPassword" type="password" autocomplete="current-password" required></label><label>New password <input name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><button type="submit">Change password</button></form><details class="account-extra"><summary>Replace recovery code</summary><p>Use this if your old code was shared or lost. The new code appears once.</p><form id="rotate-code-form"><label>Current password <input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Make a new code</button></form></details><details class="account-extra"><summary>Delete account</summary><form id="delete-form"><label>Password to delete account <input name="password" type="password" autocomplete="current-password" required></label><button type="submit" class="danger">Delete my account and profile</button></form></details><button id="logout-button" type="button" class="secondary">Sign out</button><p id="account-status" role="status"></p></details>
     <section class="hero" aria-labelledby="heading">
       <div class="hero-intro">
-        <p class="eyebrow">YOUR JOB SEARCH</p>
-        <h1 id="heading">Find your next <span>co-op.</span></h1>
-        <p class="hero-description">Search current openings and see how each one fits your experience.</p>
-        <div class="hero-steps" aria-label="How it works"><span>1&nbsp; Choose a work term</span><span>2&nbsp; Review your matches</span></div>
+        <p class="eyebrow">CO-OP SEARCH</p>
+        <h1 id="heading">Find work that <span>fits you.</span></h1>
+        <p class="hero-description">Search current openings and see why each one matches your profile.</p>
       </div>
       <div class="hero-search">
-        <p class="search-eyebrow">STEP 1 · SEARCH</p>
-        <h2>Find jobs for my term</h2>
-        <p>Choose when you are available and where to search.</p>
+        <p class="search-eyebrow">PERSONALIZED SEARCH</p>
+        <h2>Find my matches</h2>
+        <p>Choose a work term or search across all your career paths.</p>
         <form id="match-form" class="match-controls">
           <label>Work term
             <select id="term" name="term">
               <option value="next">Loading upcoming terms…</option>
-              <option value="">All profile matches · no term filter</option>
+              <option value="">All career matches · any term</option>
             </select>
           </label>
           <label>Posted within
@@ -78,17 +77,17 @@
 
     <div class="tool-grid">
     <details id="profile-setup" class="profile-setup panel">
-      <summary><span class="tool-title">Your search profile</span><span id="profile-state"></span></summary>
+      <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Add a LinkedIn link or review your saved details.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p>Import the public profile details LinkedIn makes available and get career-path suggestions. LinkedIn may limit what a link can reveal.</p>
+      <p class="profile-intro">Import the profile details LinkedIn makes public. What’s available depends on your LinkedIn visibility settings.</p>
       <form id="profile-form">
         <div class="import-row">
           <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-          <button id="import-linkedin" type="button">Import public profile</button>
+          <button id="import-linkedin" type="button">Import profile</button>
         </div>
         <div id="pdf-fallback" class="pdf-fallback" hidden>
-          <strong>LinkedIn only shared public details</strong>
-          <p>LinkedIn may show only a small public preview. Add any missing location or career paths below, or import a résumé / LinkedIn PDF to fill in more details.</p>
+          <strong>LinkedIn shared limited details</strong>
+          <p>Your link is saved. If location or career paths are missing, add those in the profile review below. A résumé or LinkedIn PDF is optional and stays on this computer.</p>
           <label class="file-button" for="linkedin-pdf">Add résumé or LinkedIn PDF (optional)</label>
           <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
         </div>
@@ -141,7 +140,7 @@
     <div class="workspace">
       <section class="results-area" aria-labelledby="results-title">
         <div class="results-heading">
-        <div><p class="results-kicker">STEP 2 · RESULTS</p><h2 id="results-title">Jobs for you</h2><p id="scan-summary" role="status">Choose a work term above to find matching jobs.</p><p class="score-note">Fit scores summarize evidence in your profile and the job post. They are not hiring probabilities.</p></div>
+        <div><p class="results-kicker">OPPORTUNITIES</p><h2 id="results-title">Your matches</h2><p id="scan-summary" role="status">Choose a work term to see matching jobs.</p><p class="score-note">Fit scores summarize profile and job-post evidence. They are not hiring probabilities.</p></div>
           <label class="sort" id="sort-wrap" hidden>Sort by
             <select id="sort">
               <option value="recommended">Recommended</option><option value="newest">Newest</option>

@@ -8,6 +8,19 @@ test("profile queries cover each configured role without a duplicate intern/co-o
   expect(profileQueries(profile)).toEqual(["Business Analyst", "IT Support"]);
 });
 
+test("profile normalization drops LinkedIn navigation labels accidentally saved as candidate details", () => {
+  const profile = normalizeProfile({
+    name: "My Network",
+    location: "Waterloo, Ontario, Canada",
+    targetRoles: ["business analyst", "Jobs", "payments analyst"],
+    skills: ["Python", "Featured", "View my verified achievement from Coursera."],
+  });
+
+  expect(profile.name).toBe("");
+  expect(profile.targetRoles).toEqual(["business analyst", "payments analyst"]);
+  expect(profile.skills).toEqual(["Python"]);
+});
+
 test("profile evidence handles useful aliases without substring matches", () => {
   const profile = normalizeProfile({ skills: ["SQL", "JavaScript", "Power BI", "Customer Service"] });
   expect(profileEvidence(profile, "Use PostgreSQL, JS, PowerBI and client support tools."))

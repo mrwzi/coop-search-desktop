@@ -254,7 +254,7 @@ const server = Bun.serve({
         if (finalHost !== "linkedin.com" && !finalHost.endsWith(".linkedin.com")) throw new Error("LinkedIn redirected outside its site");
         if (!response.ok) throw new Error("LinkedIn did not provide a public profile");
         const html = (await response.text()).slice(0, 300000);
-        const imported = linkedinPublicProfile(html, profile.linkedinUrl);
+        const imported = normalizeProfile(linkedinPublicProfile(html, profile.linkedinUrl));
         const complete = Boolean(imported.location && imported.targetRoles?.length);
         const missing = [!imported.location && "your city or preferred job location", !imported.targetRoles?.length && "career paths to explore"].filter(Boolean);
         return json({

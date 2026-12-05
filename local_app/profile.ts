@@ -72,6 +72,9 @@ function skillMatches(skill: string, text: string) {
 
 export function normalizeProfile(input: Record<string, unknown>): SearchProfile {
   const str = (key: string, max: number) => String(input[key] || "").trim().slice(0, max);
+  const candidateName = str("name", 120);
+  const name = /^(?:my network|me|linkedin|home|jobs|messaging|notifications|your name)$/i.test(candidateName)
+    ? "" : candidateName;
   const profileText = str("profileText", 30000);
   const roles = Array.isArray(input.targetRoles)
     ? input.targetRoles
@@ -79,7 +82,9 @@ export function normalizeProfile(input: Record<string, unknown>): SearchProfile 
   const skills = Array.isArray(input.skills)
     ? input.skills
     : str("skills", 1000).split(/[,\n;]+/);
-  const filtered = (items: unknown[], limit: number) => [...new Set(items.map(value => String(value).trim()).filter(Boolean))].slice(0, limit);
+  const uiNoise = /^(?:my network|me|linkedin|home|jobs|messaging|notifications|featured|post|activity|documents|images|videos|show all|add section|enhance profile)$/i;
+  const filtered = (items: unknown[], limit: number) => [...new Set(items.map(value => String(value).trim())
+    .filter(value => value && !uiNoise.test(value) && !/^view my verified achievement\b/i.test(value)))].slice(0, limit);
   let linkedinUrl = str("linkedinUrl", 350);
   try {
     const url = new URL(linkedinUrl);
@@ -87,7 +92,7 @@ export function normalizeProfile(input: Record<string, unknown>): SearchProfile 
     else linkedinUrl = "https://www.linkedin.com" + url.pathname.replace(/\/+$/, "");
   } catch { linkedinUrl = ""; }
   return {
-    name: str("name", 120), linkedinUrl,
+    name, linkedinUrl,
     location: str("location", 120),
     country: countryCodeForLocation(str("location", 120)),
     education: str("education", 500),

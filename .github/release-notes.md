@@ -1,3 +1,10 @@
+## What changed
+
+- Refreshes the dashboard with a clearer search-first layout, larger controls, readable match cards, and a compact profile summary.
+- Keeps incomplete profile details collapsed so a limited LinkedIn preview does not take over the screen.
+- Rejects LinkedIn navigation labels such as “My Network” as candidate names and removes common page labels from saved skills and roles.
+- Cleans up public LinkedIn imports and preserves the existing local job matching and search features.
+
 ## Install
 
 - **Windows:** install Bun once, extract the ZIP, and double-click `start-windows.cmd`.

@@ -56,6 +56,20 @@ function readProfile() {
   return Object.fromEntries(form.entries());
 }
 
+function updateProfileSummary(profile = activeProfile) {
+  const preview = get("profile-preview");
+  if (!preview) return;
+  if (!profile) {
+    preview.textContent = "Add a LinkedIn link or review your saved details.";
+    return;
+  }
+  const name = String(profile.name || "").trim();
+  const needsNameReview = !name || /^(?:my network|me|linkedin)$/i.test(name);
+  const roles = Array.isArray(profile.targetRoles) ? profile.targetRoles.length : 0;
+  const location = String(profile.location || "").trim();
+  preview.textContent = [needsNameReview ? "Profile details need review" : name, location, `${roles} career path${roles === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+}
+
 async function saveProfile() {
   if (!signedInAccount) throw new Error("Open the local engine before saving your profile.");
   const saved = await request("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readProfile()) });
@@ -66,6 +80,7 @@ async function saveProfile() {
   get("browser-profile-migration").hidden = true;
   seenPostings = new Set();
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
+  updateProfileSummary(activeProfile);
   profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
   manualForm.elements.namedItem("location").value = activeProfile.location || "";
   configureWatcher();
@@ -84,7 +99,12 @@ profileForm.addEventListener("submit", async event => {
 function applyImportedProfile(profile) {
   for (const key of ["linkedinUrl", "name", "location", "education", "skills", "targetRoles", "profileText"]) {
     const field = profileForm.elements.namedItem(key);
-    if (field && profile[key]) field.value = Array.isArray(profile[key]) ? profile[key].join(", ") : profile[key];
+    if (!field || !profile[key]) continue;
+    if (key === "name" && /^(?:my network|me|linkedin|home|jobs|messaging|notifications)$/i.test(String(profile[key]).trim())) {
+      field.value = "";
+      continue;
+    }
+    field.value = Array.isArray(profile[key]) ? profile[key].join(", ") : profile[key];
   }
 }
 
@@ -177,13 +197,14 @@ async function importLinkedIn() {
     });
     if (activeProfile?.linkedinUrl !== data.profile?.linkedinUrl) clearImportedDetails();
     applyImportedProfile(data.profile || {});
+    updateProfileSummary(data.profile || {});
     if (data.complete) {
       await saveProfile();
       get("import-status").textContent = "Imported the public profile details and saved your search profile. Review the suggested career paths before searching.";
     } else {
       get("pdf-fallback").hidden = false;
-      get("profile-details").open = true;
-      get("import-status").textContent = data.message || "LinkedIn shared only part of the profile. Add the missing location or career paths below to start matching jobs.";
+      get("profile-state").textContent = "Review details";
+      get("import-status").textContent = data.message || "Imported what LinkedIn makes public. Review any missing location or career paths before personalized matching.";
     }
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
@@ -207,8 +228,8 @@ get("linkedin-pdf").addEventListener("change", async event => {
   try {
     const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
     applyImportedProfile(data.profile);
+    updateProfileSummary(data.profile);
     if (!data.profile.location || !data.profile.targetRoles?.length) {
-      get("profile-details").open = true;
       get("import-status").textContent = "Some details could not be identified. Review the highlighted fields and save.";
       return;
     }
@@ -564,7 +585,7 @@ function refreshTerms() {
         .replace("September–December", "Sep–Dec");
       return new Option(`${item.label} · ${months}${index === 0 ? " (next)" : ""}`, item.key);
     });
-    choices.push(new Option("All profile matches · no term filter", ""));
+    choices.push(new Option("All career matches · any term", ""));
     term.replaceChildren(...choices);
     const stillAvailable = previous === "" || terms.some(item => item.key === previous);
     term.value = stillAvailable ? previous : terms[0].key;
@@ -616,10 +637,12 @@ async function loadAccountProfile() {
   if (profile.profileRequired) {
     manualForm.elements.namedItem("location").value = "";
     get("profile-state").textContent = "Set up your profile";
+    updateProfileSummary(null);
     get("profile-setup").open = true;
     if (browserProfile?.location && browserProfile?.targetRoles) {
       applyImportedProfile(browserProfile);
       manualForm.elements.namedItem("location").value = browserProfile.location;
+      updateProfileSummary(browserProfile);
       get("profile-details").open = true;
       get("browser-profile-migration").hidden = false;
       get("import-status").textContent = localMode ? "Review the details, then save this profile on this computer." : "Review the details, then save this profile to your account.";
@@ -629,6 +652,7 @@ async function loadAccountProfile() {
     activeProfile = profile;
     manualForm.elements.namedItem("location").value = profile.location || "";
     get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
+    updateProfileSummary(profile);
   }
   configureWatcher(Boolean(activeProfile));
   showInitialState();
