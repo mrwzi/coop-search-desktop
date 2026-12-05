@@ -3,7 +3,7 @@ import { extractText } from "unpdf";
 import { postingFacts, postingLink, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
 import { profileFromLinkedInText } from "./profileImport.ts";
-import { careerPathFor, hasCountry, isCanadianListing, isKnownPostingDate, isRecentPosting, matchesHomeCity, samePosting } from "./matching.ts";
+import { careerPathFor, hasCountry, hasPrecisePostingTime, isCanadianListing, isKnownPostingDate, isRecentPosting, isWithinPostingMinutes, matchesHomeCity, samePosting } from "./matching.ts";
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
 import { evaluateJob } from "./evaluation.ts";
@@ -317,7 +317,7 @@ const server = Bun.serve({
         const targetTerm = requestedTerm === "next" ? availableTerms[0] : availableTerms.find(term => term.key === requestedTerm);
         if (requestedTerm && !targetTerm) return json({ error: "Choose an available work term." }, 400);
         const requestedDays = url.searchParams.get("days") || "all";
-        if (!["all", "1", "7", "14", "30"].includes(requestedDays)) return json({ error: "Choose a valid posting-date window." }, 400);
+        if (!["all", "15m", "60m", "1", "7", "14", "30"].includes(requestedDays)) return json({ error: "Choose a valid posting-date window." }, 400);
         const watchMode = url.searchParams.get("watch") === "1";
         if (url.searchParams.has("watch") && !["0", "1"].includes(url.searchParams.get("watch") || "")) return json({ error: "Choose a valid fresh-check option." }, 400);
         const source = url.searchParams.get("source") || "all";
@@ -325,9 +325,12 @@ const server = Bun.serve({
         const useLinkedIn = source !== "other";
         const useOther = source !== "linkedin";
         if (source === "other" && !profile.country) return json({ error: "Other job sites need a supported country in your profile." }, 400);
-        const forceFresh = watchMode || requestedDays === "1" || url.searchParams.get("fresh") === "1";
+        const forceFresh = watchMode || requestedDays === "1" || requestedDays === "15m" || requestedDays === "60m" || url.searchParams.get("fresh") === "1";
         // Bypass cache on a fresh scan without narrowing the selected date window.
         const age = requestedDays;
+        const minuteWindow = age === "15m" ? 15 : age === "60m" ? 60 : null;
+        const linkedinAge = minuteWindow ? ["--jobage-minutes", String(minuteWindow)] : age === "all" ? [] : ["--jobage", age];
+        const otherAge = age === "all" ? [] : ["--jobage", minuteWindow ? "1" : age];
         const termYear = targetTerm?.label.match(/\d{4}/)?.[0];
         const seasons = targetTerm?.label.startsWith("Spring / Summer") ? ["Spring", "Summer"]
           : targetTerm ? [targetTerm.label.split(" ")[0]] : [];
@@ -341,8 +344,8 @@ const server = Bun.serve({
         }
         const linkedinSearches = terms.map(query => ({ query, location: profile.location }));
         const [searches, freehireRuns] = await Promise.all([
-          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => runLinkedIn(["search", "--query", query, "--location", location, ...(age === "all" ? [] : ["--jobage", age]), "--limit", "10"])) : Promise.resolve([]),
-          useOther && profile.country ? inBatches(terms, query => runFreeHire(["search", "--query", query, "--country", profile.country, ...(age === "all" ? [] : ["--jobage", age]), "--limit", "15", "--description-format", "text"])) : Promise.resolve([]),
+          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => runLinkedIn(["search", "--query", query, "--location", location, ...linkedinAge, "--limit", "10"])) : Promise.resolve([]),
+          useOther && profile.country ? inBatches(terms, query => runFreeHire(["search", "--query", query, "--country", profile.country, ...otherAge, "--limit", "15", "--description-format", "text"])) : Promise.resolve([]),
         ]);
         const failures = { LinkedIn: searches.filter(run => run.status === "rejected").length, FreeHire: freehireRuns.filter(run => run.status === "rejected").length };
         const totals = { LinkedIn: searches.length, FreeHire: freehireRuns.length };
@@ -362,8 +365,12 @@ const server = Bun.serve({
         }
         const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         const marketFound = found.filter(item => inProfileMarket(item, profile));
-        const unknownDateCount = marketFound.filter(item => !isKnownPostingDate(item.date)).length;
-        const withinDateWindow = marketFound.filter(item => age === "all" || isRecentPosting(item.date, Number(age)));
+        const unknownDateCount = marketFound.filter(item => minuteWindow
+          ? !hasPrecisePostingTime(item.postedAt || item.date)
+          : !isKnownPostingDate(item.date)).length;
+        const withinDateWindow = marketFound.filter(item => minuteWindow
+          ? isWithinPostingMinutes(item.postedAt || item.date, minuteWindow)
+          : age === "all" || isRecentPosting(item.date, Number(age)));
         const uniqueByRole = new Map<string, any>();
         for (const job of withinDateWindow) {
           if (!job.title || job.isActive === false || onlyPastTermInTitle(job.title) || (targetTerm && !studentTitle(job.title)) || (mode === "general" && studentTitle(job.title))) continue;
@@ -380,7 +387,7 @@ const server = Bun.serve({
           && (!targetTerm || (
           !job.match.termConflict && job.match.duration !== "longer" && job.match.eligibilityVerdict !== "FAIL"
         ));
-        const compareDate = (a: any, b: any) => (b.date || "").localeCompare(a.date || "");
+        const compareDate = (a: any, b: any) => (b.postedAt || b.date || "").localeCompare(a.postedAt || a.date || "");
         const confidence = (job: any) => Number(job.match.targetTermMatch) * 4 + Number(job.match.duration === "four-month");
         const compare = (a: any, b: any) => confidence(b) - confidence(a)
           || Number(Boolean(b.postingUrl)) - Number(Boolean(a.postingUrl))
@@ -441,17 +448,19 @@ const server = Bun.serve({
     const source = url.searchParams.get("source") || "all";
     const limit = Number(url.searchParams.get("limit") || "20");
     if (!query || !location) return json({ error: "Query and location are required." }, 400);
-    if (!["all", "1", "7", "14", "30"].includes(days)) return json({ error: "Choose a valid posting-date window." }, 400);
+    if (!["all", "15m", "60m", "1", "7", "14", "30"].includes(days)) return json({ error: "Choose a valid posting-date window." }, 400);
     if (!["all", "linkedin", "other"].includes(source)) return json({ error: "Choose a valid job-site option." }, 400);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) return json({ error: "Limit must be between 1 and 20." }, 400);
 
     try {
       const market = normalizeProfile({ location });
       if (source === "other" && !market.country) return json({ error: "Other job sites need a supported country in the search location." }, 400);
-      const ageFlag = days === "all" ? [] : ["--jobage", days];
+      const minuteWindow = days === "15m" ? 15 : days === "60m" ? 60 : null;
+      const linkedInAgeFlag = minuteWindow ? ["--jobage-minutes", String(minuteWindow)] : days === "all" ? [] : ["--jobage", days];
+      const otherAgeFlag = days === "all" ? [] : ["--jobage", minuteWindow ? "1" : days];
       const runs = await Promise.allSettled([
-        source !== "other" ? runLinkedIn(["search", "--query", query, "--location", location, ...ageFlag, "--limit", String(limit)]) : Promise.resolve(null),
-        source !== "linkedin" && market.country ? runFreeHire(["search", "--query", query, "--country", market.country, ...ageFlag, "--limit", String(limit), "--description-format", "text"]) : Promise.resolve(null),
+        source !== "other" ? runLinkedIn(["search", "--query", query, "--location", location, ...linkedInAgeFlag, "--limit", String(limit)]) : Promise.resolve(null),
+        source !== "linkedin" && market.country ? runFreeHire(["search", "--query", query, "--country", market.country, ...otherAgeFlag, "--limit", String(limit), "--description-format", "text"]) : Promise.resolve(null),
       ]);
       const linkedin = runs[0], freehire = runs[1];
       providerStatus.LinkedIn = source === "other" ? "not selected" : linkedin.status === "fulfilled" ? "responding" : "unavailable";
@@ -464,17 +473,21 @@ const server = Bun.serve({
         throw new Error("The selected job sites did not respond. Try again shortly.");
       }
       const marketFound = found.filter((job: any) => inProfileMarket(job, market));
-      const unknownDateCount = marketFound.filter((job: any) => !isKnownPostingDate(job.date)).length;
+      const unknownDateCount = marketFound.filter((job: any) => minuteWindow
+        ? !hasPrecisePostingTime(job.postedAt || job.date)
+        : !isKnownPostingDate(job.date)).length;
       const unique = new Map<string, any>();
       for (const job of marketFound) {
-        if (!job.title || onlyPastTermInTitle(job.title) || (days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
+        if (!job.title || onlyPastTermInTitle(job.title) || (minuteWindow
+          ? !isWithinPostingMinutes(job.postedAt || job.date, minuteWindow)
+          : days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
         const path = careerPathFor(job.title);
         const result = { ...job, ...postingLink(job), careerPath: url.searchParams.get("mode") === "general" && path === "General student roles" ? "General jobs" : path };
         const key = [job.company, job.title, job.location?.split(",")[0]].map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).join("|");
         const prior = unique.get(key);
         if (!prior || (result.linkKind === "source" && prior.linkKind !== "source")) unique.set(key, result);
       }
-      const results = [...unique.values()].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      const results = [...unique.values()].sort((a, b) => (b.postedAt || b.date || "").localeCompare(a.postedAt || a.date || ""));
       const sourceCounts = results.reduce((counts: Record<string, number>, job: any) => {
         counts[job.sourcePortal] = (counts[job.sourcePortal] || 0) + 1;
         return counts;

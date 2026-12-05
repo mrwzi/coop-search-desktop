@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { alignedTargetRoles, hasCountry, isCanadianListing, isKnownPostingDate, isRecentPosting, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
+import { alignedTargetRoles, hasCountry, hasPrecisePostingTime, isCanadianListing, isKnownPostingDate, isRecentPosting, isWithinPostingMinutes, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
 
 test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Treasury & Payment Solutions Strategy Internship", ["payments analyst"])).toEqual(["payments analyst"]);
@@ -42,6 +42,16 @@ test("date-window filters exclude missing and malformed dates", () => {
   expect(isRecentPosting(null, 1, now)).toBe(false);
   expect(isRecentPosting("not-a-date", 7, now)).toBe(false);
   expect(isRecentPosting("2026-02-31", 30, now)).toBe(false);
+});
+
+test("minute freshness accepts only precise timestamps and respects the selected live window", () => {
+  const now = new Date("2026-12-05T15:00:00Z");
+  expect(hasPrecisePostingTime("2026-12-05T14:55:00Z")).toBe(true);
+  expect(hasPrecisePostingTime("2026-12-05T00:00:00-05:00")).toBe(false);
+  expect(isWithinPostingMinutes("2026-12-05T14:55:00Z", 15, now)).toBe(true);
+  expect(isWithinPostingMinutes("2026-12-05T14:20:00Z", 15, now)).toBe(false);
+  expect(isWithinPostingMinutes("2026-12-05T00:00:00Z", 60, now)).toBe(false);
+  expect(isWithinPostingMinutes("2026-12-05", 60, now)).toBe(false);
 });
 
 test("a named summer role conflicts with a winter search even without a year", () => {

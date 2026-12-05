@@ -11,15 +11,23 @@ let activeTermLabel = null;
 const profileForm = get("profile-form");
 const profileKey = "coop-search-profile-v2";
 const linkedinDraftKey = "coop-search-linkedin-draft-v1";
+const watchQueryKey = "coop-search-watch-query-v1";
+const watchLocationKey = "coop-search-watch-location-v1";
 let activeProfile = null;
 let signedInAccount = null;
 let localMode = false;
 let searchMode = localStorage.getItem("coop-search-mode-v1") === "general" ? "general" : "coop";
-let seenPostings = new Set();
+let seenPostings = new Map();
 let browserProfile = null;
 let recoveryNext = "app";
-const watchIntervalMs = 60 * 60 * 1000;
+const watchIntervalMs = 30 * 60 * 1000;
 let watchEnabled = false;
+try {
+  get("general-query").value = localStorage.getItem(watchQueryKey) || "";
+  get("general-location").value = localStorage.getItem(watchLocationKey) || "Canada";
+  manualForm.elements.namedItem("query").value = localStorage.getItem(watchQueryKey) || "";
+  manualForm.elements.namedItem("location").value = localStorage.getItem(watchLocationKey) || "Canada";
+} catch {}
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
 try {
   const savedLink = localStorage.getItem(linkedinDraftKey);
@@ -104,6 +112,18 @@ function setSearchMode(mode, clearResults = false) {
 
 get("mode-coop").addEventListener("click", () => setSearchMode("coop", true));
 get("mode-general").addEventListener("click", () => setSearchMode("general", true));
+get("skip-profile").addEventListener("click", () => {
+  setSearchMode("general", true);
+  get("profile-setup").open = false;
+  get("general-query").focus();
+  get("term-status").hidden = true;
+});
+for (const input of [get("general-query"), manualForm.elements.namedItem("query")]) {
+  input.addEventListener("input", () => localStorage.setItem(watchQueryKey, input.value));
+}
+for (const input of [get("general-location"), manualForm.elements.namedItem("location")]) {
+  input.addEventListener("input", () => localStorage.setItem(watchLocationKey, input.value));
+}
 
 async function saveProfile() {
   if (!signedInAccount) throw new Error("Open the local engine before saving your profile.");
@@ -113,7 +133,7 @@ async function saveProfile() {
   localStorage.removeItem(profileKey);
   localStorage.removeItem("coop-search-profile-v1");
   get("browser-profile-migration").hidden = true;
-  seenPostings = new Set();
+  seenPostings = new Map();
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
   updateProfileSummary(activeProfile);
   profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
@@ -159,49 +179,91 @@ function watchStatus(message) {
   get("watch-status").textContent = message;
 }
 
+function postingAgeLabel(value) {
+  if (typeof value !== "string") return String(value || "date unavailable");
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i);
+  if (match && !(match[2] === "00" && match[3] === "00" && (!match[4] || match[4] === "00"))) {
+    const posted = Date.parse(value);
+    const age = Date.now() - posted;
+    if (Number.isFinite(posted) && age >= -5 * 60_000 && age < 7 * 86400_000) {
+      const mins = Math.max(0, Math.floor(age / 60_000));
+      if (mins < 60) return `${mins} min ago`;
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) return `${hours} hr ago`;
+      return `${Math.floor(hours / 24)} days ago`;
+    }
+  }
+  return value.slice(0, 10);
+}
+
+function detectedAgeLabel(value) {
+  const detected = Number(value);
+  if (!Number.isFinite(detected)) return "";
+  const mins = Math.max(0, Math.floor((Date.now() - detected) / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
 function configureWatcher(checkOnOpen = false, forceCheck = false) {
-  const enabled = Boolean(activeProfile) && localStorage.getItem(watchStorageKey("enabled")) === "true";
+  const enabled = localStorage.getItem(watchStorageKey("enabled")) === "true";
   watchEnabled = enabled;
-  get("watch-controls").hidden = !activeProfile;
   get("watch-enabled").checked = enabled;
-  if (!activeProfile) return;
   const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
   if (!enabled) {
     watchStatus("Automatic checks are off. Use “Check now” for a one-time fresh scan.");
     return;
   }
   watchStatus(lastScan
-    ? `Watching this profile. Last checked ${new Date(lastScan).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; next check is due within an hour.`
-    : "Watching this profile. Checking for new matches now.");
+    ? `Automatic checks are on. Last checked ${new Date(lastScan).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; next check is due within 30 minutes.`
+    : "Automatic checks are on. Checking for new jobs now.");
   if (checkOnOpen && (forceCheck || !lastScan || Date.now() - lastScan >= watchIntervalMs)) void checkForNewJobs(false);
 }
 
 async function checkForNewJobs(manual = false) {
-  if (!activeProfile) {
-    watchStatus("Add and save a profile before checking for matches.");
-    return;
-  }
   if (!manual && (!watchEnabled || document.hidden)) return;
   if (busy) {
     watchStatus("A search is already running. The next check will retry automatically.");
     return;
   }
-  localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
-  if (searchMode === "coop") {
+  if (activeProfile && searchMode === "coop") {
     try { await refreshTerms(); }
     catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
   }
   const params = new URLSearchParams();
   params.set("mode", searchMode);
   if (searchMode === "coop" && term.value) params.set("term", term.value);
+  if (!activeProfile) {
+    const query = searchMode === "general"
+      ? get("general-query").value.trim()
+      : String(manualForm.elements.namedItem("query").value || "").trim();
+    const location = searchMode === "general"
+      ? get("general-location").value.trim() || "Canada"
+      : String(manualForm.elements.namedItem("location").value || "").trim() || "Canada";
+    if (!query) {
+      watchStatus("Add a job title or skill in the search form first. No profile or upload is needed.");
+      if (searchMode === "coop") { document.querySelector(".manual").open = true; manualForm.elements.namedItem("query").focus(); }
+      else get("general-query").focus();
+      return;
+    }
+    params.set("query", query);
+    params.set("location", location);
+    params.set("days", "7");
+    params.set("source", get("source").value);
+    params.set("watch", "1");
+    params.set("fresh", "1");
+    await search(matchForm, "/api/search", params);
+    return;
+  }
   if (searchMode === "general") {
     const query = get("general-query").value.trim();
     if (!query && !activeProfile) { watchStatus("Enter a role or skill before checking for new jobs."); return; }
     if (query) params.set("query", query);
     params.set("location", get("general-location").value.trim() || "Canada");
   }
-  // Keep a 7-day overlap so brief downtime or delayed provider listings do not
-  // make an opening disappear before the next hourly check.
+  // Keep a 7-day overlap so delayed source indexing does not hide a new match.
   params.set("days", "7");
   params.set("source", get("source").value);
   params.set("watch", "1");
@@ -210,7 +272,7 @@ async function checkForNewJobs(manual = false) {
 }
 
 get("watch-enabled").addEventListener("change", event => {
-  watchEnabled = Boolean(activeProfile) && event.target.checked;
+  watchEnabled = event.target.checked;
   localStorage.setItem(watchStorageKey("enabled"), String(watchEnabled));
   configureWatcher(watchEnabled, watchEnabled);
 });
@@ -388,9 +450,10 @@ function jobCard(job) {
         <p class="job-source">${escapeHtml(job.sourcePortal || "Job listing")} <span aria-hidden="true">/</span> ${escapeHtml(job.careerPath || (searchMode === "general" ? "General jobs" : "Co-op and internship"))}</p>
         <h3>${escapeHtml(job.title)}</h3>
         <p class="job-meta">${escapeHtml(job.company || "Company unlisted")}</p>
-        <p class="job-location">${escapeHtml([job.location || "Location unlisted", job.date ? "Posted " + job.date : "Date unlisted"].filter(Boolean).join(" · "))}</p>
+        <p class="job-location">${escapeHtml([job.location || "Location unlisted", (job.postedAt || job.date) ? "Posted " + postingAgeLabel(job.postedAt || job.date) : "Date unlisted"].filter(Boolean).join(" · "))}</p>
         <div class="tags">
           ${job.isNew ? '<span class="tag good">Newly found</span>' : ""}
+          ${job.detectedAt ? `<span class="tag">Detected by app ${escapeHtml(detectedAgeLabel(job.detectedAt))}</span>` : ""}
           ${job.isOlder ? '<span class="tag warn">Older posting · check if open</span>' : ""}
           ${match?.fullDetail ? '<span class="tag good">Description reviewed</span>' : match ? '<span class="tag warn">Preview only</span>' : ""}
           ${match?.targetTermMatch ? '<span class="tag good">Selected term</span>' : ""}
@@ -529,31 +592,38 @@ async function search(form, path, params) {
       job.isOlder = Number.isFinite(daysOld) && daysOld > 30;
       job.isRecent = Number.isFinite(daysOld) && daysOld <= 14;
     }
-    if (path === "/api/match") {
+    if (watchScan) {
       const scope = signedInAccount?.id || activeProfile?.linkedinUrl || activeProfile?.name || "local-profile";
-      const seenKey = "coop-search-seen-v2:" + scope + ":" + (data.meta?.searchMode || "coop") + ":" + (data.meta?.targetTerm?.key || "all-career-matches") + ":" + (data.meta?.sourceSelection || "all");
-      let previous = [];
+      const watchQuery = params.get("query") || "profile";
+      const seenKey = "coop-search-seen-v3:" + scope + ":" + (data.meta?.searchMode || "coop") + ":" + (data.meta?.targetTerm?.key || watchQuery) + ":" + (data.meta?.sourceSelection || "all");
+      let previous = {};
       const hasPreviousScan = localStorage.getItem(seenKey) !== null;
       firstSeenRun = !hasPreviousScan;
-      try { previous = JSON.parse(localStorage.getItem(seenKey) || "[]"); } catch {}
-      seenPostings = new Set(previous);
+      try { previous = JSON.parse(localStorage.getItem(seenKey) || "{}"); } catch {}
+      if (Array.isArray(previous)) previous = Object.fromEntries(previous.map(key => [key, 0]));
+      seenPostings = new Map(Object.entries(previous));
+      const detectedNow = Date.now();
       for (const job of jobs) {
         const key = job.sourcePortal + ":" + (job.id || job.postingUrl || job.company + ":" + job.title);
-        job.isNew = hasPreviousScan && !seenPostings.has(key) && job.isRecent;
-        seenPostings.add(key);
+        const firstDetected = seenPostings.get(key);
+        job.isNew = hasPreviousScan && firstDetected === undefined;
+        job.detectedAt = firstDetected ?? detectedNow;
+        if (firstDetected === undefined) seenPostings.set(key, detectedNow);
       }
-      localStorage.setItem(seenKey, JSON.stringify([...seenPostings].slice(-2500)));
+      localStorage.setItem(seenKey, JSON.stringify(Object.fromEntries([...seenPostings].slice(-2500))));
     }
     const termLabel = data.meta?.searchMode === "general" ? `General jobs · ${params.get("location") || "saved profile location"}` : data.meta?.targetTerm?.label ?? (path === "/api/search" ? "Role search" : "Career matches (no term filter)");
     const warning = Object.values(data.meta?.failures || {}).some(Boolean) ? " · Some provider searches failed" : "";
     const screened = data.meta?.uniqueFound ? ` · ${data.meta.uniqueFound} listings screened` : "";
     const detailed = data.meta?.detailedCount ? ` · ${data.meta.detailedCount} descriptions reviewed` : "";
     const unknownDates = data.meta?.unknownDateCount
-      ? ` · ${data.meta.unknownDateCount} listings without reliable dates${data.meta.postingWindow === "all" ? " (kept for review)" : " excluded by date filter"}` : "";
+      ? ` · ${data.meta.unknownDateCount} listings ${data.meta.postingWindow === "15m" || data.meta.postingWindow === "60m" ? "without exact posting times (excluded)" : `without reliable dates${data.meta.postingWindow === "all" ? " (kept for review)" : " excluded by date filter"}`}` : "";
     const termCounts = data.meta?.targetTerm
       ? ` · ${jobs.filter(job => job.match?.targetTermMatch).length} term confirmed, ${jobs.filter(job => !job.match?.targetTermMatch).length} to confirm`
       : "";
     const postingWindow = data.meta?.postingWindow === "all" ? "Any posting date"
+      : data.meta?.postingWindow === "15m" ? "Last 15 minutes"
+      : data.meta?.postingWindow === "60m" ? "Last hour"
       : data.meta?.postingWindow === "1" ? "Last 24 hours"
       : data.meta?.postingWindow ? `Last ${data.meta.postingWindow} days` : "";
     const sourceCounts = data.meta?.sourceCounts || {};
@@ -565,14 +635,16 @@ async function search(form, path, params) {
       const newCount = jobs.filter(job => job.isNew).length;
       const checked = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       const summary = firstSeenRun
-        ? `${jobs.length} matches found on the first check. Later checks will flag new matches.`
-        : newCount ? `${newCount} new match${newCount === 1 ? "" : "es"} found.` : "No new matches found.";
+        ? `${jobs.length} matches found on the first check. Later checks flag listings first detected by this app.`
+        : newCount ? `${newCount} newly detected listing${newCount === 1 ? "" : "s"}.` : "No newly detected listings.";
       watchStatus(`${summary} Checked at ${checked}.`);
     }
     configureResults();
     if (!jobs.length) {
       get("scan-summary").textContent = searchLabel;
-      empty("No openings found", data.meta?.postingWindow === "1"
+      empty("No openings found", data.meta?.postingWindow === "15m" || data.meta?.postingWindow === "60m"
+        ? "No postings with an exact source timestamp appeared in this short window. Try Last 24 hours; many job sites provide dates without exact times."
+        : data.meta?.postingWindow === "1"
         ? "No suitable postings in the last 24 hours. Try a wider date range."
         : "No suitable postings in this search. Try another term or a specific role.");
     }
@@ -581,7 +653,7 @@ async function search(form, path, params) {
     activeTermLabel = null;
     get("scan-summary").textContent = "Search interrupted";
     empty("Could not complete the search", error.message, true);
-    if (watchScan) watchStatus(`Check failed: ${error.message}. It will retry on the next hourly check.`);
+    if (watchScan) watchStatus(`Check failed: ${error.message}. It will retry within 30 minutes.`);
   } finally {
     busy = false;
     button.innerHTML = buttonText;
@@ -618,6 +690,22 @@ matchForm.addEventListener("submit", async event => {
       search(matchForm, "/api/search", params);
       return;
     }
+  }
+  if (!activeProfile) {
+    const query = String(manualForm.elements.namedItem("query").value || "").trim();
+    if (!query) {
+      document.querySelector(".manual").open = true;
+      get("manual-search-status").textContent = "No profile or upload is needed. Enter a job title or skill here to search current listings.";
+      manualForm.elements.namedItem("query").focus();
+      return;
+    }
+    params.set("query", query);
+    params.set("location", String(manualForm.elements.namedItem("location").value || "").trim() || "Canada");
+    params.set("days", get("window").value);
+    params.set("source", get("source").value);
+    params.set("fresh", "1");
+    search(matchForm, "/api/search", params);
+    return;
   }
   params.set("days", get("window").value);
   params.set("source", get("source").value);

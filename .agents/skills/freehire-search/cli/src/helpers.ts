@@ -167,6 +167,8 @@ export interface JobResult {
   company_slug: string | null
   location: string | null
   date: string | null
+  /** Original source timestamp, retained for exact-minute freshness when supplied. */
+  postedAt: string | null
   url: string
   work_mode: string | null
   regions: string[]
@@ -210,6 +212,7 @@ export function toResult(j: FreehireJob): JobResult {
     company_slug: j.company_slug || null,
     location: j.location || null,
     date: contractDate(j.posted_at),
+    postedAt: j.posted_at || null,
     url: j.url,
     work_mode: j.work_mode || null,
     regions: j.regions,

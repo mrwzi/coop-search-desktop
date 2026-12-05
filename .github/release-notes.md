@@ -10,6 +10,10 @@
 - Applies country-wide Canadian location checks and scoring in the general mode while preserving term and student-role checks in co-op mode.
 - Keeps LinkedIn import optional and explains that only public profile details can be imported; no full-page paste is required.
 - Replaces raw browser “Failed to fetch” errors with clear recovery steps when the local engine or hosted service cannot be reached.
+- Adds 15-minute and 1-hour posting windows; minute filters only include listings whose sources provide a precise timestamp.
+- Adds a 30-minute new-job watcher that works with a saved profile or a typed role while the app page and computer stay open.
+- Shows the time this app first detected a watched listing separately from the posting time supplied by the source.
+- Makes profile setup explicitly optional, adds a direct skip-to-role-search action, and tucks PDF import under an optional disclosure.
 
 ## Install
 

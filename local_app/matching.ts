@@ -103,6 +103,19 @@ export function isRecentPosting(date: unknown, days: number, now = new Date()) {
   return posted.getTime() >= today - days * 86400000 && posted.getTime() <= today + 86400000;
 }
 
+export function hasPrecisePostingTime(value: unknown) {
+  if (typeof value !== "string") return false;
+  const match = value.match(/^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i);
+  return Boolean(match && !(match[1] === "00" && match[2] === "00" && (!match[3] || match[3] === "00")) && !Number.isNaN(Date.parse(value)));
+}
+
+export function isWithinPostingMinutes(value: unknown, minutes: number, now = new Date()) {
+  if (!hasPrecisePostingTime(value) || !Number.isFinite(minutes) || minutes <= 0) return false;
+  const timestamp = Date.parse(value as string);
+  const age = now.getTime() - timestamp;
+  return age >= -5 * 60_000 && age <= minutes * 60_000;
+}
+
 export function titleSeasonSignal(title: string, targetSeason: "winter" | "summer" | "fall") {
   const named = /\b(?:winter|spring|summer|fall|autumn)\b/i.test(title);
   const selected = targetSeason === "summer" ? /\b(?:spring|summer)\b/i
