@@ -1,9 +1,9 @@
 ## What changed
 
-- Refreshes the dashboard with a clearer search-first layout, larger controls, readable match cards, and a compact profile summary.
-- Keeps incomplete profile details collapsed so a limited LinkedIn preview does not take over the screen.
-- Rejects LinkedIn navigation labels such as “My Network” as candidate names and removes common page labels from saved skills and roles.
-- Cleans up public LinkedIn imports and preserves the existing local job matching and search features.
+- Adds separate **Co-op / internship** and **General jobs · Canada** search modes so term-based student jobs do not mix with regular roles.
+- Lets people search Canada by role or skill without a LinkedIn profile or account; a saved profile personalizes general searches.
+- Applies country-wide Canadian location checks and scoring in the general mode while preserving term and student-role checks in co-op mode.
+- Keeps LinkedIn import optional and explains that only public profile details can be imported; no full-page paste is required.
 
 ## Install
 

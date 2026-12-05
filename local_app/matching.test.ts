@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { alignedTargetRoles, hasCountry, isKnownPostingDate, isRecentPosting, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
+import { alignedTargetRoles, hasCountry, isCanadianListing, isKnownPostingDate, isRecentPosting, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, missingRequiredTechnicalProgram, roleRelevanceScore, samePosting, titleSeasonSignal } from "./matching.ts";
 
 test("matches related job titles across different employer wording", () => {
   expect(alignedTargetRoles("Treasury & Payment Solutions Strategy Internship", ["payments analyst"])).toEqual(["payments analyst"]);
@@ -16,6 +16,13 @@ test("matches related job titles across different employer wording", () => {
 test("recognizes country facets regardless of case", () => {
   expect(hasCountry({ countries: ["ca"] }, "CA")).toBe(true);
   expect(hasCountry({ countries: ["US"] }, "CA")).toBe(false);
+});
+
+test("Canada-wide search includes provinces and country facets but excludes US-only locations", () => {
+  expect(isCanadianListing({ location: "Vancouver, British Columbia" })).toBe(true);
+  expect(isCanadianListing({ location: "Montreal, QC" })).toBe(true);
+  expect(isCanadianListing({ countries: ["CA"] })).toBe(true);
+  expect(isCanadianListing({ location: "Seattle, WA" })).toBe(false);
 });
 
 test("matches common localized city names across profile and posting languages", () => {

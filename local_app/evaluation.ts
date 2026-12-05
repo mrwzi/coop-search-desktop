@@ -1,6 +1,6 @@
 import { postingFacts, studentTitle, workTermDuration } from "./posting.ts";
 import { postingSkillRequirements, profileEvidence, suggestedSkills, type SearchProfile } from "./profile.ts";
-import { alignedTargetRoles, hasCountry, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, roleRelevanceScore } from "./matching.ts";
+import { alignedTargetRoles, hasCountry, isCanadianListing, matchesHomeCity, missingRequiredGraduateDegree, missingRequiredStudyField, roleRelevanceScore } from "./matching.ts";
 import { academicTerms, termEvidence } from "./terms.ts";
 import { applyMatchCaps, weightedMatchScore } from "./scoring.ts";
 
@@ -91,7 +91,11 @@ export function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnTyp
   let locationScore = 40;
   const place = String(job.location || "").toLowerCase();
   const homeCity = profile.location.split(",")[0]?.trim().toLowerCase();
-  if (matchesHomeCity(profile.location, place) || (homeCity === "waterloo" && /kitchener|cambridge/.test(place))) {
+  const canadaWide = profile.location.trim().toLowerCase() === "canada";
+  const canadianPosting = isCanadianListing(job);
+  if (canadaWide && canadianPosting) {
+    locationVerdict = "PASS"; locationNote = "Within Canada-wide search area"; locationScore = 78;
+  } else if (matchesHomeCity(profile.location, place) || (homeCity === "waterloo" && /kitchener|cambridge/.test(place))) {
     locationVerdict = "PASS"; locationNote = homeCity === "waterloo" ? "Waterloo Region" : "Target city"; locationScore = 95;
   } else if (profile.country && (job.work_mode === "remote" || /remote/.test(place) || /fully remote|remote within (ontario|canada)/.test(lowerText))
     && (hasCountry(job, profile.country) || place.includes(profile.country.toLowerCase()) || (profile.country === "CA" && /canada/.test(place)))) {

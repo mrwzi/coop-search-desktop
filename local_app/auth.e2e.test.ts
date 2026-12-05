@@ -43,7 +43,7 @@ test("public accounts keep profiles private and support the full account lifecyc
     expect(saved.status).toBe(200);
     expect((await call("/api/profile", "GET", undefined, one.cookie)).data.name).toBe("Person One");
     expect((await call("/api/profile", "GET", undefined, two.cookie)).data.profileRequired).toBe(true);
-    expect((await call("/api/match?term=bad", "POST", { profile: { targetRoles: ["spoofed"] } }, two.cookie)).data.error).toBe("Add your career interests and profile before searching.");
+    expect((await call("/api/match?term=bad", "POST", { profile: { targetRoles: ["spoofed"] } }, two.cookie)).data.error).toBe("Add a profile to search across your career paths, or use General jobs with a role or skill.");
     const crossOrigin = await fetch(origin + "/api/profile", { method: "PUT", headers: { Origin: "https://example.com", Cookie: one.cookie, "Content-Type": "application/json" }, body: JSON.stringify({ targetRoles: ["x"] }) });
     expect(crossOrigin.status).toBe(403);
     expect((await call("/api/auth/login", "POST", { email: "one@example.com", password: "wrong password" })).status).toBe(401);

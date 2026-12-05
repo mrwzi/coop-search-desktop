@@ -64,6 +64,11 @@ export function hasCountry(job: { countries?: unknown }, countryCode: string) {
   return Array.isArray(job.countries) && job.countries.some(code => String(code).toUpperCase() === countryCode.toUpperCase());
 }
 
+export function isCanadianListing(job: { countries?: unknown; location?: unknown }) {
+  const place = String(job.location || "");
+  return hasCountry(job, "CA") || /\bcanada\b|\b(?:ontario|quebec|québec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|prince edward island|northwest territories|nunavut|yukon)\b|,\s*(?:on|qc|bc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)\b/i.test(place);
+}
+
 const cityAliases: Record<string, string[]> = {
   torino: ["torino", "turin"], roma: ["roma", "rome"], milano: ["milano", "milan"],
   firenze: ["firenze", "florence"], venezia: ["venezia", "venice"], napoli: ["napoli", "naples"],

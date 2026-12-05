@@ -14,6 +14,7 @@ const linkedinDraftKey = "coop-search-linkedin-draft-v1";
 let activeProfile = null;
 let signedInAccount = null;
 let localMode = false;
+let searchMode = localStorage.getItem("coop-search-mode-v1") === "general" ? "general" : "coop";
 let seenPostings = new Set();
 let browserProfile = null;
 let recoveryNext = "app";
@@ -69,6 +70,40 @@ function updateProfileSummary(profile = activeProfile) {
   const location = String(profile.location || "").trim();
   preview.textContent = [needsNameReview ? "Profile details need review" : name, location, `${roles} career path${roles === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 }
+
+function setSearchMode(mode, clearResults = false) {
+  searchMode = mode === "general" ? "general" : "coop";
+  localStorage.setItem("coop-search-mode-v1", searchMode);
+  document.body.dataset.searchMode = searchMode;
+  get("mode-coop").setAttribute("aria-pressed", String(searchMode === "coop"));
+  get("mode-general").setAttribute("aria-pressed", String(searchMode === "general"));
+  const general = searchMode === "general";
+  get("engine-eyebrow").textContent = general ? "CANADA-WIDE JOB SEARCH" : "CO-OP SEARCH";
+  get("heading").innerHTML = general ? "Find work that <span>fits you.</span>" : "Find your next <span>co-op.</span>";
+  get("engine-description").textContent = general
+    ? "Search current Canadian openings by role, with or without a saved profile."
+    : "Choose a work term and match current student openings to your profile.";
+  get("engine-label").textContent = general ? "GENERAL JOB SEARCH" : "CO-OP MATCHING";
+  get("engine-title").textContent = general ? "Find jobs across Canada" : "Find my co-op matches";
+  get("engine-help").textContent = general
+    ? activeProfile ? "Search a role, or leave it blank to explore your saved career paths." : "Enter a role or skill. A LinkedIn profile is optional."
+    : "Select your upcoming term. Add a LinkedIn link for tailored matching, or search a role below.";
+  get("term-field").hidden = general;
+  get("general-query-field").hidden = !general;
+  get("general-location-field").hidden = !general;
+  get("include-unconfirmed-wrap").hidden = general || !term.value;
+  get("term-status").hidden = general;
+  get("match-submit").innerHTML = general ? 'Search Canada <span aria-hidden="true">↗</span>' : 'Find co-op matches <span aria-hidden="true">↗</span>';
+  if (clearResults) {
+    jobs = [];
+    activeTermLabel = null;
+    get("scan-summary").textContent = "";
+    showInitialState();
+  }
+}
+
+get("mode-coop").addEventListener("click", () => setSearchMode("coop", true));
+get("mode-general").addEventListener("click", () => setSearchMode("general", true));
 
 async function saveProfile() {
   if (!signedInAccount) throw new Error("Open the local engine before saving your profile.");
@@ -152,10 +187,19 @@ async function checkForNewJobs(manual = false) {
     return;
   }
   localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
-  try { await refreshTerms(); }
-  catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
+  if (searchMode === "coop") {
+    try { await refreshTerms(); }
+    catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
+  }
   const params = new URLSearchParams();
-  if (term.value) params.set("term", term.value);
+  params.set("mode", searchMode);
+  if (searchMode === "coop" && term.value) params.set("term", term.value);
+  if (searchMode === "general") {
+    const query = get("general-query").value.trim();
+    if (!query && !activeProfile) { watchStatus("Enter a role or skill before checking for new jobs."); return; }
+    if (query) params.set("query", query);
+    params.set("location", get("general-location").value.trim() || "Canada");
+  }
   // Keep a 7-day overlap so brief downtime or delayed provider listings do not
   // make an opening disappear before the next hourly check.
   params.set("days", "7");
@@ -274,17 +318,19 @@ function showInitialState() {
   const panel = document.createElement("div");
   panel.className = "empty panel ready-state";
   const title = document.createElement("strong");
-  title.textContent = hasProfile ? "Ready to find your matches?" : "Set up your profile for personalized matches";
+  title.textContent = searchMode === "general" ? "Search jobs in Canada" : hasProfile ? "Ready to find your matches?" : "Set up your profile for personalized matches";
   const description = document.createElement("p");
-  description.textContent = hasProfile
+  description.textContent = searchMode === "general"
+    ? hasProfile ? "Search one role, or leave it blank to explore your saved career paths. No term or LinkedIn import is required." : "Enter a role or skill above. You can search without a LinkedIn profile or account."
+    : hasProfile
     ? "Your profile is ready. Choose a work term above and start the search."
     : "Add your LinkedIn profile above to compare jobs with your experience, or search for a specific role.";
   const action = document.createElement("button");
   action.type = "button";
   action.className = "empty-action";
-  action.textContent = hasProfile ? "Find matches" : "Set up my profile";
+  action.textContent = searchMode === "general" ? "Search jobs" : hasProfile ? "Find matches" : "Set up my profile";
   action.addEventListener("click", () => {
-    if (hasProfile) matchForm.requestSubmit();
+    if (searchMode === "general" || hasProfile) matchForm.requestSubmit();
     else {
       get("profile-setup").open = true;
       get("profile-setup").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -292,9 +338,9 @@ function showInitialState() {
   });
   panel.append(title, description, action);
   results.replaceChildren(panel);
-  get("scan-summary").textContent = hasProfile
-    ? "Profile ready · choose a work term and search."
-    : "Add a profile to get personalized matches, or search a role below.";
+  get("scan-summary").textContent = searchMode === "general"
+    ? "Search current listings across Canada."
+    : hasProfile ? "Profile ready · choose a work term and search." : "Add a profile to get personalized matches, or search a role below.";
 }
 
 function list(title, items = []) {
@@ -323,7 +369,7 @@ function jobCard(job) {
   return `<article class="job panel">
     <div class="job-top">
       <div class="job-main">
-        <p class="job-source">${escapeHtml(job.sourcePortal || "Job listing")} <span aria-hidden="true">/</span> ${escapeHtml(job.careerPath || "General student roles")}</p>
+        <p class="job-source">${escapeHtml(job.sourcePortal || "Job listing")} <span aria-hidden="true">/</span> ${escapeHtml(job.careerPath || (searchMode === "general" ? "General jobs" : "Co-op and internship"))}</p>
         <h3>${escapeHtml(job.title)}</h3>
         <p class="job-meta">${escapeHtml(job.company || "Company unlisted")}</p>
         <p class="job-location">${escapeHtml([job.location || "Location unlisted", job.date ? "Posted " + job.date : "Date unlisted"].filter(Boolean).join(" · "))}</p>
@@ -469,7 +515,7 @@ async function search(form, path, params) {
     }
     if (path === "/api/match") {
       const scope = signedInAccount?.id || activeProfile?.linkedinUrl || activeProfile?.name || "local-profile";
-      const seenKey = "coop-search-seen-v2:" + scope + ":" + (data.meta?.targetTerm?.key || "all-career-matches") + ":" + (data.meta?.sourceSelection || "all");
+      const seenKey = "coop-search-seen-v2:" + scope + ":" + (data.meta?.searchMode || "coop") + ":" + (data.meta?.targetTerm?.key || "all-career-matches") + ":" + (data.meta?.sourceSelection || "all");
       let previous = [];
       const hasPreviousScan = localStorage.getItem(seenKey) !== null;
       firstSeenRun = !hasPreviousScan;
@@ -482,7 +528,7 @@ async function search(form, path, params) {
       }
       localStorage.setItem(seenKey, JSON.stringify([...seenPostings].slice(-2500)));
     }
-    const termLabel = data.meta?.targetTerm?.label ?? (path === "/api/search" ? "Role search" : "Career matches (no term filter)");
+    const termLabel = data.meta?.searchMode === "general" ? `General jobs · ${params.get("location") || "saved profile location"}` : data.meta?.targetTerm?.label ?? (path === "/api/search" ? "Role search" : "Career matches (no term filter)");
     const warning = Object.values(data.meta?.failures || {}).some(Boolean) ? " · Some provider searches failed" : "";
     const screened = data.meta?.uniqueFound ? ` · ${data.meta.uniqueFound} listings screened` : "";
     const detailed = data.meta?.detailedCount ? ` · ${data.meta.detailedCount} descriptions reviewed` : "";
@@ -533,10 +579,30 @@ async function search(form, path, params) {
 
 matchForm.addEventListener("submit", async event => {
   event.preventDefault();
-  try { await refreshTerms(); }
-  catch { get("term-status").textContent = "Could not update the work terms. Try again."; return; }
+  if (searchMode === "coop") {
+    try { await refreshTerms(); }
+    catch { get("term-status").textContent = "Could not update the work terms. Try again."; return; }
+  }
   const params = new URLSearchParams();
-  if (term.value) params.set("term", term.value);
+  params.set("mode", searchMode);
+  if (searchMode === "coop" && term.value) params.set("term", term.value);
+  if (searchMode === "general") {
+    const query = get("general-query").value.trim();
+    const location = get("general-location").value.trim() || "Canada";
+    if (query) params.set("query", query);
+    params.set("location", location);
+    if (!activeProfile && !query) {
+      empty("What kind of work are you looking for?", "Enter a job title or skill above. LinkedIn details and an account are optional.");
+      get("general-query").focus();
+      return;
+    }
+    if (!activeProfile) {
+      params.set("days", get("window").value);
+      params.set("source", get("source").value);
+      search(matchForm, "/api/search", params);
+      return;
+    }
+  }
   params.set("days", get("window").value);
   params.set("source", get("source").value);
   search(matchForm, "/api/match", params);
@@ -567,6 +633,7 @@ term.addEventListener("change", () => {
   get("include-unconfirmed").checked = false;
   get("include-unconfirmed-wrap").hidden = !term.value;
 });
+setSearchMode(searchMode);
 
 request("/api/health").then(() => {
   get("connection").textContent = "Job search ready";
@@ -585,14 +652,14 @@ function refreshTerms() {
         .replace("September–December", "Sep–Dec");
       return new Option(`${item.label} · ${months}${index === 0 ? " (next)" : ""}`, item.key);
     });
-    choices.push(new Option("All career matches · any term", ""));
+    choices.push(new Option("Co-op / internship · no term filter", ""));
     term.replaceChildren(...choices);
     const stillAvailable = previous === "" || terms.some(item => item.key === previous);
     term.value = stillAvailable ? previous : terms[0].key;
     get("include-unconfirmed-wrap").hidden = !term.value;
     get("term-status").textContent = !stillAvailable && previous !== "next"
       ? "The selected term ended. The next upcoming term is now selected."
-      : "Choose a term for co-op / internship roles, or all profile matches for roles without a term filter. Unconfirmed term matches stay hidden unless included.";
+      : "Choose a term for co-op / internship roles, or show student roles without a term filter. Unconfirmed term matches stay hidden unless included.";
   }).finally(() => { termRefresh = null; });
   return termRefresh;
 }
@@ -655,6 +722,7 @@ async function loadAccountProfile() {
     updateProfileSummary(profile);
   }
   configureWatcher(Boolean(activeProfile));
+  setSearchMode(searchMode);
   showInitialState();
   showApp();
 }

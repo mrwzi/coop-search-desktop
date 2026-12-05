@@ -3,7 +3,7 @@ import { extractText } from "unpdf";
 import { postingFacts, postingLink, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
 import { profileFromLinkedInText } from "./profileImport.ts";
-import { careerPathFor, hasCountry, isKnownPostingDate, isRecentPosting, matchesHomeCity, samePosting } from "./matching.ts";
+import { careerPathFor, hasCountry, isCanadianListing, isKnownPostingDate, isRecentPosting, matchesHomeCity, samePosting } from "./matching.ts";
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
 import { evaluateJob } from "./evaluation.ts";
@@ -161,8 +161,12 @@ function inOntarioMarket(job: any) {
 }
 
 function inProfileMarket(job: any, profile: SearchProfile) {
-  if (profile.location.toLowerCase().includes("ontario")) return inOntarioMarket(job);
+  const requested = profile.location.trim().toLowerCase();
   const place = String(job.location || "").toLowerCase();
+  if (["canada", "canada-wide", "all canada"].includes(requested)) {
+    return isCanadianListing(job);
+  }
+  if (profile.location.toLowerCase().includes("ontario")) return inOntarioMarket(job);
   return matchesHomeCity(profile.location, place) || (Boolean(profile.country) && job.work_mode === "remote" && hasCountry(job, profile.country));
 }
 
@@ -292,11 +296,19 @@ const server = Bun.serve({
     if (url.pathname === "/api/match") {
       if (!authAllowed(`match:${account.id}`, 30)) return json({ error: "Search limit reached. Try again in 15 minutes." }, 429);
       try {
-        const profile = savedProfile()?.profile;
-        if (!profile) return json({ error: "Add your career interests and profile before searching." }, 400);
+        const saved = savedProfile()?.profile;
+        if (!saved) return json({ error: "Add a profile to search across your career paths, or use General jobs with a role or skill." }, 400);
+        const mode = url.searchParams.get("mode") || "coop";
+        if (!["coop", "general"].includes(mode)) return json({ error: "Choose a valid search type." }, 400);
+        const requestedQuery = (url.searchParams.get("query") || "").trim().slice(0, 120);
+        const requestedLocation = (url.searchParams.get("location") || "").trim().slice(0, 120);
+        const profile = mode === "general" && (requestedLocation || requestedQuery)
+          ? normalizeProfile({ ...saved, ...(requestedLocation ? { location: requestedLocation } : {}), ...(requestedQuery ? { targetRoles: [requestedQuery] } : {}) })
+          : saved;
         if (!profile.location) return json({ error: "Add your city and country in your profile before searching." }, 400);
-        const baseTerms = [...new Set(profileQueries(profile))].slice(0, 12);
-        const requestedTerm = url.searchParams.get("term");
+        const baseTerms = [...new Set(requestedQuery ? [requestedQuery] : profileQueries(profile))].slice(0, 12);
+        if (mode === "general" && !requestedQuery && !baseTerms.length) return json({ error: "Enter a role or skill, or add career paths to your saved profile." }, 400);
+        const requestedTerm = mode === "general" ? null : url.searchParams.get("term");
         const availableTerms = academicTerms();
         const targetTerm = requestedTerm === "next" ? availableTerms[0] : availableTerms.find(term => term.key === requestedTerm);
         if (requestedTerm && !targetTerm) return json({ error: "Choose an available work term." }, 400);
@@ -317,17 +329,15 @@ const server = Bun.serve({
           : targetTerm ? [targetTerm.label.split(" ")[0]] : [];
         const termTerms = seasons.flatMap(season => [`${season} ${termYear} co-op`, `${season} ${termYear} intern`]).slice(0, 4);
         const terms = [...new Set([...baseTerms, ...termTerms])].slice(0, 16);
-        const cacheKey = `${account.id}:${targetTerm?.key || "default"}:${age}:${source}:${Bun.hash(JSON.stringify(profile))}`;
+        const cacheKey = `${account.id}:${mode}:${requestedQuery}:${profile.location}:${targetTerm?.key || "default"}:${age}:${source}:${Bun.hash(JSON.stringify(profile))}`;
         const cached = matchCache.get(cacheKey);
         if (!forceFresh && cached && Date.now() - cached.at < 15 * 60 * 1000) {
           const value = cached.value as { meta: Record<string, unknown>; results: unknown[] };
           return json({ ...value, meta: { ...value.meta, cached: true } });
         }
-        const linkedinSearches = [
-          ...terms.map(query => ({ query, location: "Ontario, Canada" })),
-        ];
+        const linkedinSearches = terms.map(query => ({ query, location: profile.location }));
         const [searches, freehireRuns] = await Promise.all([
-          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => runLinkedIn(["search", "--query", query, "--location", location === "Ontario, Canada" ? profile.location : location, ...(age === "all" ? [] : ["--jobage", age]), "--limit", "10"])) : Promise.resolve([]),
+          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => runLinkedIn(["search", "--query", query, "--location", location, ...(age === "all" ? [] : ["--jobage", age]), "--limit", "10"])) : Promise.resolve([]),
           useOther && profile.country ? inBatches(terms, query => runFreeHire(["search", "--query", query, "--country", profile.country, ...(age === "all" ? [] : ["--jobage", age]), "--limit", "15", "--description-format", "text"])) : Promise.resolve([]),
         ]);
         const failures = { LinkedIn: searches.filter(run => run.status === "rejected").length, FreeHire: freehireRuns.filter(run => run.status === "rejected").length };
@@ -352,8 +362,9 @@ const server = Bun.serve({
         const withinDateWindow = marketFound.filter(item => age === "all" || isRecentPosting(item.date, Number(age)));
         const uniqueByRole = new Map<string, any>();
         for (const job of withinDateWindow) {
-          if (!job.title || job.isActive === false || onlyPastTermInTitle(job.title) || (targetTerm && !studentTitle(job.title))) continue;
-          const withLink = { ...job, ...postingLink(job), careerPath: careerPathFor(job.title) };
+          if (!job.title || job.isActive === false || onlyPastTermInTitle(job.title) || (targetTerm && !studentTitle(job.title)) || (mode === "general" && studentTitle(job.title))) continue;
+          const path = careerPathFor(job.title);
+          const withLink = { ...job, ...postingLink(job), careerPath: mode === "general" && path === "General student roles" ? "General jobs" : path };
           const key = [job.company, job.title, job.location?.split(",")[0]].map(value => normalizeKey(value || "")).join("|");
           const prior = uniqueByRole.get(key);
           const strength = (item: any) => Number(item.linkKind === "source") * 4 + Number(Boolean(item.description)) * 2 + Number(Boolean(item.postingUrl));
@@ -410,7 +421,7 @@ const server = Bun.serve({
         const sourceCounts = ranked.reduce((acc: Record<string, number>, job: any) => { acc[job.sourcePortal] = (acc[job.sourcePortal] || 0) + 1; return acc; }, {});
         const sources = [...new Set(found.map((job: any) => job.sourcePortal).filter(Boolean))];
         const detailedCount = ranked.filter(job => job.match.fullDetail).length;
-        const value = { meta: { count: ranked.length, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, watchScan: watchMode, cached: false }, results: ranked };
+        const value = { meta: { count: ranked.length, searchMode: mode, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, watchScan: watchMode, cached: false }, results: ranked };
         if (!forceFresh) matchCache.set(cacheKey, { at: Date.now(), value });
         return json(value);
       } catch (error) {
@@ -453,7 +464,8 @@ const server = Bun.serve({
       const unique = new Map<string, any>();
       for (const job of marketFound) {
         if (!job.title || onlyPastTermInTitle(job.title) || (days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
-        const result = { ...job, ...postingLink(job), careerPath: careerPathFor(job.title) };
+        const path = careerPathFor(job.title);
+        const result = { ...job, ...postingLink(job), careerPath: url.searchParams.get("mode") === "general" && path === "General student roles" ? "General jobs" : path };
         const key = [job.company, job.title, job.location?.split(",")[0]].map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).join("|");
         const prior = unique.get(key);
         if (!prior || (result.linkKind === "source" && prior.linkKind !== "source")) unique.set(key, result);
@@ -463,7 +475,7 @@ const server = Bun.serve({
         counts[job.sourcePortal] = (counts[job.sourcePortal] || 0) + 1;
         return counts;
       }, {});
-      return json({ meta: { count: results.length, rawFound: found.length, uniqueFound: unique.size, unknownDateCount, sourceCounts, sourceSelection: source,
+      return json({ meta: { count: results.length, searchMode: url.searchParams.get("mode") === "general" ? "general" : "role", rawFound: found.length, uniqueFound: unique.size, unknownDateCount, sourceCounts, sourceSelection: source,
         failures: { LinkedIn: Number(linkedin.status === "rejected"), FreeHire: Number(freehire.status === "rejected") }, postingWindow: days }, results });
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Search engine failed." }, 502);

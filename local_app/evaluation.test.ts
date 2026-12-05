@@ -50,3 +50,16 @@ test("unrelated roles and missing required skills lower the score and show the g
   }, true, term(), profile);
   expect(partial.gaps).toContain("Required skill not found in saved profile: Python");
 });
+
+test("Canada-wide general search recognizes Canadian locations without claiming an exact commute", () => {
+  const canadaProfile = normalizeProfile({ location: "Canada", targetRoles: ["Customer support"] });
+  const match = evaluateJob({
+    title: "Customer Support Representative",
+    location: "Vancouver, British Columbia, Canada",
+    description: "Provide customer support and resolve account questions.",
+    countries: ["CA"],
+  }, true, undefined, canadaProfile);
+  expect(match.locationVerdict).toBe("PASS");
+  expect(match.dimensions.location).toBe(78);
+  expect(match.flags).toContain("Within Canada-wide search area");
+});
