@@ -9,6 +9,8 @@ import { authAllowed, changePassword, clearSessionCookie, createAccount, current
 import { evaluateJob } from "./evaluation.ts";
 
 const root = join(import.meta.dir, "..");
+const packageMetadata = await Bun.file(join(import.meta.dir, "package.json")).json();
+const appVersion = String(packageMetadata.version || "dev");
 const cli = join(root, ".agents", "skills", "linkedin-search", "cli", "src", "cli.ts");
 const freehireCli = join(root, ".agents", "skills", "freehire-search", "cli", "src", "cli.ts");
 const html = Bun.file(join(import.meta.dir, "index.html"));
@@ -187,7 +189,7 @@ const server = Bun.serve({
       if (!origin || origin !== expectedOrigin || request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Request origin was rejected." }, 403);
       if (Number(request.headers.get("content-length") || 0) > 9 * 1024 * 1024) return json({ error: "Request is too large." }, 413);
     }
-    if (url.pathname === "/api/health") return json({ ok: true, engine: "job-search", mode: localMode ? "local" : "accounts", accounts: !localMode });
+    if (url.pathname === "/api/health") return json({ ok: true, engine: "job-search", version: appVersion, mode: localMode ? "local" : "accounts", accounts: !localMode });
     const account = localMode ? { id: "local", email: "" } : currentAccount(request);
     const savedProfile = () => localMode ? getLocalProfile() : getProfile(account!.id);
     const client = process.env.JOB_ENGINE_TRUST_PROXY === "1"
