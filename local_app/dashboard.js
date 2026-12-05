@@ -301,8 +301,24 @@ function externalUrl(value) {
 }
 
 async function request(path, options) {
-  const response = await fetch(path, options);
-  const data = await response.json();
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    const host = location.hostname.toLowerCase();
+    const local = ["localhost", "127.0.0.1", "::1"].includes(host);
+    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+    throw new Error(local
+      ? timedOut
+        ? "The local search engine took too long to respond. Try again; if it keeps happening, reopen Co-op Search with its launcher."
+        : "The local search engine could not be reached. Reopen Co-op Search with its launcher, keep its engine window running, then refresh this page."
+      : timedOut
+        ? "The search service took too long to respond. Try again shortly."
+        : "Could not reach the search service. Check your connection and try again.");
+  }
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error("The search service returned an unreadable response. Refresh and try again."); }
   if (!response.ok) throw new Error(data.error || "The engine could not complete this request.");
   return data;
 }

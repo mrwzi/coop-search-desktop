@@ -4,6 +4,7 @@
 - Lets people search Canada by role or skill without a LinkedIn profile or account; a saved profile personalizes general searches.
 - Applies country-wide Canadian location checks and scoring in the general mode while preserving term and student-role checks in co-op mode.
 - Keeps LinkedIn import optional and explains that only public profile details can be imported; no full-page paste is required.
+- Replaces raw browser “Failed to fetch” errors with clear recovery steps when the local engine or hosted service cannot be reached.
 
 ## Install
 
