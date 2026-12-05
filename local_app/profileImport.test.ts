@@ -33,6 +33,58 @@ Payments
   expect(profile.profileText).toContain("payment integrations");
 });
 
+test("ignores LinkedIn navigation and profile-form chrome in a copied profile", () => {
+  const profile = profileFromLinkedInText(`
+Review or edit imported details
+Name
+My Network
+City and region
+Waterloo, Ontario, Canada
+Roles to explore
+payments analyst, business analyst
+Verified skills
+Featured, Post, View my verified achievement
+0 notifications
+Search
+Home
+My Network
+Jobs
+Messaging
+Notifications
+Me
+Cover photo
+Mahan Heidari
+He/Him
+Economics Student @ University of Waterloo | Honours Arts & Business | Fintech, Business Analysis & IT
+Waterloo, Ontario, Canada
+About
+I study economics and seek student opportunities in business operations and fintech. I built payment workflows and customer support tools.
+Top skills
+FinTech • Business Analysis • Application Programming Interfaces (API) • Process Automation • Generative AI
+Featured
+Post
+Built a web platform with Stripe and PayPal payments.
+Activity
+Private messages and unrelated posts must not be stored as profile evidence.
+Experience
+Founder & Developer
+Example Fintech
+Built a payment platform and customer-support workflows.
+`);
+
+  expect(profile.name).toBe("Mahan Heidari");
+  expect(profile.location).toBe("Waterloo, Ontario, Canada");
+  expect(profile.education).toContain("Economics, Honours Arts & Business — University of Waterloo (in progress)");
+  expect(profile.skills).toContain("FinTech");
+  expect(profile.skills).toContain("Generative AI");
+  expect(profile.skills).not.toContain("Featured");
+  expect(profile.skills).not.toContain("Post");
+  expect(profile.profileText).not.toContain("My Network");
+  expect(profile.profileText).not.toContain("Private messages");
+  expect(profile.targetRoles).not.toContain("backend developer");
+  expect(profile.targetRoles).not.toContain("research analyst");
+});
+
 test("keeps LinkedIn PDF summary and top skills readable", () => {
   const profile = profileFromLinkedInText(`
 Alex Morgan

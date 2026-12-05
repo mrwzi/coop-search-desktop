@@ -13,6 +13,7 @@ const sectionAliases: Record<string, string[]> = {
   education: ["education", "formazione", "istruzione"],
   "honors & awards": ["honors & awards", "onori e premi"],
   projects: ["projects", "progetti"],
+  featured: ["featured"],
   "volunteer experience": ["volunteer experience", "volontariato"],
   activity: ["activity", "attività", "attivita"],
   recommendations: ["recommendations", "raccomandazioni"],
@@ -47,12 +48,12 @@ const roleSignals: [RegExp, string][] = [
   [/machine learning|deep learning|ml engineer|intelligenza artificiale/i, "machine learning engineer"],
   [/platform engineer|devops|site reliability|infrastructure engineer/i, "platform engineer"],
   [/developer tool|tooling|software infrastructure/i, "developer tools engineer"],
-  [/backend|server-side|microservices|api development/i, "backend developer"],
-  [/software engineer|software development/i, "software engineer"],
+  [/backend developer|backend engineer|server-side|microservices|api development|sviluppatore backend/i, "backend developer"],
+  [/software engineer|software developer|software development intern/i, "software engineer"],
   [/data analy|data science|business intelligence/i, "data analyst"],
   [/full[- ]?stack|javascript|react|web platform|web developer|sviluppatore web|programmatore web|sviluppo web/i, "web developer"],
   [/finance|economics|financial service/i, "finance analyst"],
-  [/research|market analy/i, "research analyst"],
+  [/research analyst|market analyst/i, "research analyst"],
   [/implementation|integration|automation/i, "implementation analyst"],
 ];
 
@@ -67,29 +68,65 @@ function section(lines: string[], ...names: string[]) {
   return lines.slice(start + 1, end < 0 ? undefined : end).filter(line => !/^Page \d+ of \d+$/i.test(line));
 }
 
+const profileChrome = new Set([
+  "linkedin", "search", "home", "my network", "jobs", "messaging", "notifications", "me",
+  "for business", "advertise", "cover photo", "open to", "add section", "enhance profile",
+  "resources", "contact info", "suggested for you", "private to you", "analytics", "show all",
+  "view analytics", "profile language", "public profile & url", "accessibility", "privacy & terms",
+]);
+
+function splitSkillLines(lines: string[]) {
+  return [...new Set(lines.flatMap(line => line.split(/[•·|,;\n]+/).map(clean)))]
+    .filter(line => line && line.length < 90 && !/^(?:page \d|www\.|https?:|@|show all|endorse|see all|link|post|featured)$/i.test(line));
+}
+
 export function profileFromLinkedInText(rawText: string, linkedinUrl = ""): Partial<SearchProfile> {
-  const profileText = clean(rawText).slice(0, 30000);
   const lines = rawText.split(/\r?\n/).map(clean).filter(Boolean);
-  const firstSection = lines.findIndex(line => sectionMatches(line, "summary", "experience", "education"));
-  const header = lines.slice(0, firstSection < 0 ? Math.min(lines.length, 30) : firstSection);
-  const headlineStart = header.findIndex((line, index) => index > 2 && /\s@\s|\s\|\s|\b(?:student|developer|engineer|analyst|sviluppatore|programmatore|ingegnere)\b/i.test(line));
-  const nameCandidates = [header[headlineStart - 1], ...header.slice(0, 8)];
-  const name = nameCandidates.find(line => line && /^[\p{L}][\p{L}' .-]{2,100}$/u.test(line)
-    && line.trim().split(/\s+/).length >= 2 && !/\b(linkedin|profile|sign in|join now|connections|university|college)\b/i.test(line)) || "";
+  const headlineIndex = lines.findIndex(line => /\s@\s/.test(line) && /\s\|\s/.test(line)
+    && /\b(?:student|developer|engineer|analyst|fintech|payments|business)\b/i.test(line));
+  const isName = (line: string) => /^[\p{L}][\p{L}'’.-]+(?:\s+[\p{L}][\p{L}'’.-]+){1,3}$/u.test(line)
+    && !profileChrome.has(line.toLowerCase())
+    && !/^(?:he\/him|she\/her|they\/them|your name|name|education|experience)$/i.test(line)
+    && !/\b(linkedin|profile|sign in|join now|connections|university|college|followers)\b/i.test(line);
+  let identityIndex = -1;
+  if (headlineIndex >= 0) {
+    for (let index = headlineIndex - 1; index >= Math.max(0, headlineIndex - 6); index--) {
+      if (isName(lines[index])) { identityIndex = index; break; }
+    }
+  }
+  const start = identityIndex >= 0 ? identityIndex : headlineIndex >= 0 ? headlineIndex : 0;
+  const profileLines = lines.slice(start);
+  const firstSection = profileLines.findIndex(line => sectionMatches(line, "summary", "experience", "education"));
+  const header = profileLines.slice(0, firstSection < 0 ? Math.min(profileLines.length, 30) : firstSection);
+  const headline = headlineIndex >= start ? lines[headlineIndex] : header.find(line => /\s@\s|\s\|\s/.test(line)) || "";
+  const name = (identityIndex >= 0 ? lines[identityIndex] : "") || header.find(isName) || "";
   const location = header.find(line => line.includes(",") && Boolean(countryCodeForLocation(line)))
     || header.find(line => /,[^,]{2,40},\s*(?:Canada|United States|UK|Australia|India)$/i.test(line))
     || header.find(line => /^[\p{L} .-]+,\s*(?:Ontario|Quebec|British Columbia|Alberta|New York|California)$/iu.test(line)) || "";
-  const summary = section(lines, "Summary", "About").join(" ");
-  const educationLines = section(lines, "Education");
+  const summary = section(profileLines, "Summary", "About").join(" ");
+  const educationLines = section(profileLines, "Education");
   const education = educationLines.flatMap((line, index) => {
     if (/^(?:bachelor|master|doctor|associate|diploma|certificate|ontario secondary school diploma)\b/i.test(line)) return [];
     if (!/university|college|institute|school|politecnico|universit[aà]|universidad|universität|hochschule|école/i.test(line)) return [];
     const degree = educationLines[index + 1] || "";
     return [[degree, line].filter(Boolean).join(" — ")];
-  }).join("; ").slice(0, 500);
-  const topSkills = section(lines, "Top Skills", "Skills").filter(line => !/^(?:Page \d|www\.|http|@|Show all|Endorse|See all)/i.test(line) && line.length < 90);
-  const skills = [...new Set([...topSkills, ...suggestedSkills(profileText)])].slice(0, 30);
-  const evidence = `${header.join(" ")} ${summary} ${section(lines, "Experience").join(" ")} ${section(lines, "Projects").join(" ")} ${education} ${skills.join(" ")}`;
+  }).join("; ").slice(0, 500) || (() => {
+    const studying = headline.match(/\b([\p{L}][\p{L} &'-]{1,45}?)\s+Student\s*@\s*([^|]+)/iu);
+    if (!studying) return "";
+    const program = studying[1].trim();
+    const school = studying[2].trim();
+    const honors = headline.match(/\b(Honou?rs?\s+Arts\s*&\s*Business)\b/i)?.[1];
+    return `${program}${honors ? `, ${honors}` : ""} — ${school} (in progress)`;
+  })();
+  const topSkills = splitSkillLines(section(profileLines, "Top Skills", "Skills"));
+  const experience = section(profileLines, "Experience");
+  const sectionContent = (values: string[]) => values.filter(line => !profileChrome.has(line.toLowerCase()) && !/^(?:post|comments|videos|images|documents|view analytics|show all)$/i.test(line));
+  const projects = sectionContent([...section(profileLines, "Projects"), ...section(profileLines, "Featured")]);
+  const profileText = [headline, summary, ...experience, ...projects, ...educationLines, ...topSkills].join("\n").slice(0, 30000);
+  const skillMap = new Map<string, string>();
+  for (const skill of [...topSkills, ...suggestedSkills(profileText)]) if (!skillMap.has(skill.toLowerCase())) skillMap.set(skill.toLowerCase(), skill);
+  const skills = [...skillMap.values()].slice(0, 30);
+  const evidence = `${headline} ${summary} ${experience.join(" ")} ${projects.join(" ")} ${education} ${topSkills.join(" ")}`;
   const targetRoles = roleSignals.filter(([pattern]) => pattern.test(evidence)).map(([, role]) => role).slice(0, 12);
   return { linkedinUrl, name, location, country: countryCodeForLocation(location), education, skills, targetRoles, profileText };
 }
