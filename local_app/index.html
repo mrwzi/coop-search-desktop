@@ -116,8 +116,8 @@
     <details class="manual panel">
       <summary><span class="tool-title">Search a specific role</span><span class="tool-subtitle">Optional</span></summary>
       <form id="manual-form">
-        <label>Role or skills <input name="query" placeholder="e.g. IT support intern" required></label>
-        <label>Location <input name="location" placeholder="City, region, country" required></label>
+        <label>Role or skills <input name="query" placeholder="Leave blank to search your saved profile"></label>
+        <label>Location <input name="location" placeholder="City, region, country"></label>
         <label>Posted within
           <select name="days">
             <option value="all" selected>Any posting date</option>
@@ -134,6 +134,7 @@
         </label>
         <button type="submit">Search jobs</button>
       </form>
+      <p id="manual-search-status" class="term-status" role="status">Leave the role blank to search and rank jobs against your saved profile.</p>
     </details>
     </div>
 

@@ -522,6 +522,22 @@ matchForm.addEventListener("submit", async event => {
 });
 manualForm.addEventListener("submit", event => {
   event.preventDefault();
+  const query = String(manualForm.elements.namedItem("query").value || "").trim();
+  if (!query) {
+    if (!activeProfile) {
+      get("manual-search-status").textContent = "Enter a role, or save a profile to search across your career paths.";
+      return;
+    }
+    const params = new URLSearchParams();
+    if (term.value) params.set("term", term.value);
+    params.set("days", manualForm.elements.namedItem("days").value);
+    params.set("source", manualForm.elements.namedItem("source").value);
+    params.set("fresh", "1");
+    get("manual-search-status").textContent = "Searching your saved career paths and ranking current matches…";
+    void search(manualForm, "/api/match", params);
+    return;
+  }
+  get("manual-search-status").textContent = "Searching for the role you entered…";
   search(manualForm, "/api/search", new URLSearchParams(new FormData(manualForm)));
 });
 filters.forEach(filter => filter.addEventListener("input", render));

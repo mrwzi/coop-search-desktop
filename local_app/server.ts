@@ -310,7 +310,8 @@ const server = Bun.serve({
         const useOther = source !== "linkedin";
         if (source === "other" && !profile.country) return json({ error: "Other job sites need a supported country in your profile." }, 400);
         const forceFresh = watchMode || requestedDays === "1" || url.searchParams.get("fresh") === "1";
-        const age = forceFresh ? "1" : requestedDays;
+        // Bypass cache on a fresh scan without narrowing the selected date window.
+        const age = requestedDays;
         const termYear = targetTerm?.label.match(/\d{4}/)?.[0];
         const seasons = targetTerm?.label.startsWith("Spring / Summer") ? ["Spring", "Summer"]
           : targetTerm ? [targetTerm.label.split(" ")[0]] : [];
