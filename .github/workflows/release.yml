@@ -35,27 +35,31 @@ jobs:
         working-directory: local_app
       - name: Build clean desktop download
         run: |
-          mkdir -p "dist/package/Co-op Search"
+          mkdir -p "dist/package/Co-op Search/App"
           package="dist/package/Co-op Search"
           git archive --format=tar "$GITHUB_SHA" \
             README.md LICENSE THIRD_PARTY_LICENSE.txt \
             start-windows.cmd start-windows.vbs select-windows-port.ps1 \
             start-macos-linux.sh install-linux.sh local_app \
             .agents/skills/linkedin-search/cli .agents/skills/freehire-search/cli \
-            | tar -x -C "$package"
-          mkdir -p "$package/engine/skills/linkedin-search" "$package/engine/skills/freehire-search"
-          mv "$package/.agents/skills/linkedin-search/cli" "$package/engine/skills/linkedin-search/cli"
-          mv "$package/.agents/skills/freehire-search/cli" "$package/engine/skills/freehire-search/cli"
-          rm -rf "$package/.agents"
-          find "$package/local_app" -type f -name '*.test.ts' -delete
-          mkdir -p "$package/local_app/node_modules"
-          cp -Lr local_app/node_modules/unpdf "$package/local_app/node_modules/unpdf"
-          test -f "$package/start-windows.vbs"
-          test -f "$package/local_app/node_modules/unpdf/dist/index.mjs"
-          test -f "$package/engine/skills/linkedin-search/cli/src/cli.ts"
-          test -f "$package/engine/skills/freehire-search/cli/src/cli.ts"
-          test ! -e "$package/.github"
-          test ! -e "$package/tests"
+            | tar -x -C "$package/App"
+          mkdir -p "$package/App/engine/skills/linkedin-search" "$package/App/engine/skills/freehire-search"
+          mv "$package/App/.agents/skills/linkedin-search/cli" "$package/App/engine/skills/linkedin-search/cli"
+          mv "$package/App/.agents/skills/freehire-search/cli" "$package/App/engine/skills/freehire-search/cli"
+          rm -rf "$package/App/.agents"
+          mv "$package/App/start-windows.cmd" "$package/App/Start Co-op Search.cmd"
+          mv "$package/App/start-windows.vbs" "$package/Start Co-op Search.vbs"
+          find "$package/App/local_app" -type f -name '*.test.ts' -delete
+          mkdir -p "$package/App/local_app/node_modules"
+          cp -Lr local_app/node_modules/unpdf "$package/App/local_app/node_modules/unpdf"
+          test -f "$package/Start Co-op Search.vbs"
+          test -f "$package/App/Start Co-op Search.cmd"
+          test -f "$package/App/local_app/node_modules/unpdf/dist/index.mjs"
+          test -f "$package/App/engine/skills/linkedin-search/cli/src/cli.ts"
+          test -f "$package/App/engine/skills/freehire-search/cli/src/cli.ts"
+          test ! -e "$package/App/.github"
+          test ! -e "$package/App/tests"
+          test "$(find "$package" -mindepth 1 -maxdepth 1 | wc -l)" -eq 2
           (cd dist/package && zip -qr "../coop-search-desktop-${GITHUB_REF_NAME}.zip" "Co-op Search")
       - name: Publish GitHub release
         env:

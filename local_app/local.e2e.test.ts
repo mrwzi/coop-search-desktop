@@ -30,7 +30,7 @@ test("local edition saves a profile without an account across restarts", async (
   };
   try {
     await waitUntilReady();
-    expect((await call("/api/health")).data).toMatchObject({ version: "0.2.20", mode: "local", accounts: false });
+    expect((await call("/api/health")).data).toMatchObject({ version: "0.2.21", mode: "local", accounts: false });
     expect((await call("/api/auth/me")).data).toMatchObject({ localMode: true, account: { id: "local" } });
     expect((await call("/api/auth/signup", "POST", { email: "a@b.com", password: "password-password" })).status).toBe(404);
     expect((await call("/api/profile")).data.profileRequired).toBe(true);
