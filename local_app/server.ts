@@ -11,8 +11,10 @@ import { evaluateJob } from "./evaluation.ts";
 const root = join(import.meta.dir, "..");
 const packageMetadata = await Bun.file(join(import.meta.dir, "package.json")).json();
 const appVersion = String(packageMetadata.version || "dev");
-const cli = join(root, ".agents", "skills", "linkedin-search", "cli", "src", "cli.ts");
-const freehireCli = join(root, ".agents", "skills", "freehire-search", "cli", "src", "cli.ts");
+const packagedEngine = await Bun.file(join(root, "engine", "skills", "linkedin-search", "cli", "src", "cli.ts")).exists();
+const skillsRoot = packagedEngine ? join(root, "engine", "skills") : join(root, ".agents", "skills");
+const cli = join(skillsRoot, "linkedin-search", "cli", "src", "cli.ts");
+const freehireCli = join(skillsRoot, "freehire-search", "cli", "src", "cli.ts");
 const html = Bun.file(join(import.meta.dir, "index.html"));
 const dashboardAssets = new Map([
   ["/dashboard.css", Bun.file(join(import.meta.dir, "dashboard.css"))],

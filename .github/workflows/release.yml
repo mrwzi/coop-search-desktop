@@ -30,10 +30,27 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Build source download
+      - name: Build clean desktop download
         run: |
-          mkdir -p dist
-          git archive --format=zip --output="dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" "$GITHUB_SHA"
+          mkdir -p "dist/package/Co-op Search"
+          package="dist/package/Co-op Search"
+          git archive --format=tar "$GITHUB_SHA" \
+            README.md LICENSE THIRD_PARTY_LICENSE.txt \
+            start-windows.cmd start-windows.vbs select-windows-port.ps1 \
+            start-macos-linux.sh install-linux.sh local_app \
+            .agents/skills/linkedin-search/cli .agents/skills/freehire-search/cli \
+            | tar -x -C "$package"
+          mkdir -p "$package/engine/skills/linkedin-search" "$package/engine/skills/freehire-search"
+          mv "$package/.agents/skills/linkedin-search/cli" "$package/engine/skills/linkedin-search/cli"
+          mv "$package/.agents/skills/freehire-search/cli" "$package/engine/skills/freehire-search/cli"
+          rm -rf "$package/.agents"
+          find "$package/local_app" -type f -name '*.test.ts' -delete
+          test -f "$package/start-windows.vbs"
+          test -f "$package/engine/skills/linkedin-search/cli/src/cli.ts"
+          test -f "$package/engine/skills/freehire-search/cli/src/cli.ts"
+          test ! -e "$package/.github"
+          test ! -e "$package/tests"
+          (cd dist/package && zip -qr "../coop-search-desktop-${GITHUB_REF_NAME}.zip" "Co-op Search")
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

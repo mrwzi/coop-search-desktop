@@ -10,18 +10,18 @@ if not exist "%APP_DIR%\package.json" (
   exit /b 1
 )
 if not exist "%~dp0select-windows-port.ps1" (
-  echo The Windows launcher helper is missing. Re-extract the complete v0.2.17 ZIP.
+  echo The Windows launcher helper is missing. Re-extract the complete release ZIP.
   pause
   exit /b 1
 )
 
-rem Reuse this release only. Older Co-op Search servers may own the first ports.
+rem Always reserve a fresh port so an older server cannot serve its stale UI.
 set "JOB_ENGINE_PORT="
-for /f "delims=" %%P in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0select-windows-port.ps1" -ExpectedVersion 0.2.17') do if not defined JOB_ENGINE_PORT set "JOB_ENGINE_PORT=%%P"
+for /f "delims=" %%P in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0select-windows-port.ps1"') do if not defined JOB_ENGINE_PORT set "JOB_ENGINE_PORT=%%P"
 if not defined JOB_ENGINE_PORT (
   echo Could not reserve a local port for Co-op Search. The old app was left running.
   echo Restart Windows and try again. If it still fails, send this full message to support:
-  powershell -NoProfile -ExecutionPolicy Bypass -File select-windows-port.ps1 -ExpectedVersion 0.2.17
+  powershell -NoProfile -ExecutionPolicy Bypass -File select-windows-port.ps1
   pause
   exit /b 1
 )
@@ -55,7 +55,7 @@ if not exist "%APP_DIR%\node_modules\unpdf" (
 )
 set "JOB_ENGINE_LOCAL=1"
 set "JOB_ENGINE_HOST=127.0.0.1"
-start "" /min powershell -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.17' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
+start "" /min powershell -NoProfile -Command "$url='%URL%'; for($i=0; $i -lt 30; $i++){ try { $health=Invoke-RestMethod -Uri ($url + '/api/health') -TimeoutSec 1; if($health.version -eq '0.2.18' -and $health.mode -eq 'local'){ Start-Process $url; exit 0 } } catch {}; Start-Sleep -Seconds 1 }"
 echo Co-op Search runs while this window stays open. Press Ctrl+C to stop.
 pushd "%APP_DIR%"
 "%BUN_EXE%" run server.ts

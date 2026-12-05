@@ -1,5 +1,9 @@
 ## What changed
 
+- Starts the downloaded Windows copy on its own reserved port, even when older Co-op Search servers are still running.
+- Adds a minimized **Start Co-op Search.vbs** launcher and removes CI, tests, and contributor files from the downloadable ZIP.
+- Keeps `start-windows.cmd` available for troubleshooting.
+
 - Adds separate **Co-op / internship** and **General jobs · Canada** search modes so term-based student jobs do not mix with regular roles.
 - Lets people search Canada by role or skill without a LinkedIn profile or account; a saved profile personalizes general searches.
 - Applies country-wide Canadian location checks and scoring in the general mode while preserving term and student-role checks in co-op mode.
@@ -8,7 +12,7 @@
 
 ## Install
 
-- **Windows:** install Bun once, extract the ZIP, and double-click `start-windows.cmd`.
+- **Windows:** install Bun once, extract the ZIP, and double-click **Start Co-op Search.vbs**. Run `start-windows.cmd` directly only when troubleshooting.
 - **Kubuntu / Linux:** install Bun once, extract the ZIP, open a terminal in the folder and run `bash install-linux.sh`. Then launch **Co-op Search** from the application menu.
 - **macOS:** install Bun once, extract the ZIP, and run `bash start-macos-linux.sh` in Terminal.
 
