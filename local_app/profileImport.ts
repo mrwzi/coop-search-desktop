@@ -3,16 +3,16 @@ import { countryCodeForLocation, suggestedSkills, type SearchProfile } from "./p
 const sectionAliases: Record<string, string[]> = {
   contact: ["contact", "informazioni di contatto", "contatti"],
   "top skills": ["top skills", "competenze principali"],
-  skills: ["skills", "competenze"],
+  skills: ["skills", "core competencies", "competenze"],
   languages: ["languages", "lingue"],
   certifications: ["certifications", "certificazioni"],
   "licenses & certifications": ["licenses & certifications", "licenze e certificazioni"],
   summary: ["summary", "about", "informazioni", "profilo"],
   about: ["summary", "about", "informazioni", "profilo"],
-  experience: ["experience", "esperienza", "esperienze"],
+  experience: ["experience", "professional experience", "work experience", "esperienza", "esperienze"],
   education: ["education", "formazione", "istruzione"],
   "honors & awards": ["honors & awards", "onori e premi"],
-  projects: ["projects", "progetti"],
+  projects: ["projects", "selected projects", "progetti"],
   featured: ["featured"],
   "volunteer experience": ["volunteer experience", "volontariato"],
   activity: ["activity", "attività", "attivita"],
@@ -107,7 +107,7 @@ export function profileFromLinkedInText(rawText: string, linkedinUrl = ""): Part
   const educationLines = section(profileLines, "Education");
   const education = educationLines.flatMap((line, index) => {
     if (/^(?:bachelor|master|doctor|associate|diploma|certificate|ontario secondary school diploma)\b/i.test(line)) return [];
-    if (!/university|college|institute|school|politecnico|universit[aà]|universidad|universität|hochschule|école/i.test(line)) return [];
+    if (!/university|college|institute|school|politecnico|universit[aà]|universidad|universität|hochschule|école/i.test(line) || /\bthe school\b/i.test(line)) return [];
     const degree = educationLines[index + 1] || "";
     return [[degree, line].filter(Boolean).join(" — ")];
   }).join("; ").slice(0, 500) || (() => {
@@ -122,11 +122,34 @@ export function profileFromLinkedInText(rawText: string, linkedinUrl = ""): Part
   const experience = section(profileLines, "Experience");
   const sectionContent = (values: string[]) => values.filter(line => !profileChrome.has(line.toLowerCase()) && !/^(?:post|comments|videos|images|documents|view analytics|show all)$/i.test(line));
   const projects = sectionContent([...section(profileLines, "Projects"), ...section(profileLines, "Featured")]);
-  const profileText = [headline, summary, ...experience, ...projects, ...educationLines, ...topSkills].join("\n").slice(0, 30000);
+  const credentials = sectionContent([
+    ...section(profileLines, "Certifications", "Licenses & Certifications"),
+    ...section(profileLines, "Honors & Awards"),
+    ...section(profileLines, "Volunteer Experience"),
+    ...section(profileLines, "Languages"),
+  ]);
+  const profileText = [headline, summary, ...experience, ...projects, ...educationLines, ...topSkills, ...credentials].join("\n").slice(0, 30000);
   const skillMap = new Map<string, string>();
   for (const skill of [...topSkills, ...suggestedSkills(profileText)]) if (!skillMap.has(skill.toLowerCase())) skillMap.set(skill.toLowerCase(), skill);
   const skills = [...skillMap.values()].slice(0, 30);
   const evidence = `${headline} ${summary} ${experience.join(" ")} ${projects.join(" ")} ${education} ${topSkills.join(" ")}`;
   const targetRoles = roleSignals.filter(([pattern]) => pattern.test(evidence)).map(([, role]) => role).slice(0, 12);
   return { linkedinUrl, name, location, country: countryCodeForLocation(location), education, skills, targetRoles, profileText };
+}
+
+export function profileFromResumeText(rawText: string): Partial<SearchProfile> {
+  const lines = rawText.replace(/([\p{Ll}])-\r?\n([\p{Ll}])/gu, "$1$2").split(/\r?\n/);
+  const first = clean(lines[0] || "");
+  // PDF extraction sometimes joins a name and city without a space.
+  const joinedHeader = first.match(/^([\p{L}'’-]+(?:\s+[\p{L}'’-]+){1,3}?)([\p{Lu}][\p{Ll}]+,\s*[\p{L} .'-]+(?:,\s*[\p{L} .'-]+)?)$/u);
+  if (joinedHeader) lines.splice(0, 1, joinedHeader[1], joinedHeader[2]);
+  let competencies = false;
+  for (let index = 0; index < lines.length; index++) {
+    if (/^Core Competencies$/i.test(lines[index].trim())) { competencies = true; continue; }
+    if (competencies && /^(?:Professional Experience|Work Experience|Education|Selected Projects|Certifications)$/i.test(lines[index].trim())) competencies = false;
+    if (competencies) lines[index] = lines[index].replace(/^[^:\n]{1,65}:\s*/, "").replace(/^[\s•🟤-]+/u, "");
+  }
+  const profile = profileFromLinkedInText(lines.join("\n"));
+  if (!profile.name || /^(?:core competencies|professional experience|selected projects)$/i.test(profile.name)) profile.name = "";
+  return profile;
 }

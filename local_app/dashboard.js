@@ -356,8 +356,7 @@ get("linkedin-pdf").addEventListener("change", async event => {
       get("import-status").textContent = "Review the fields below. Add a location or roles if they are missing, then save.";
       return;
     }
-    await saveProfile();
-    get("import-status").textContent = "Profile saved. Check the imported details below before searching.";
+    get("import-status").textContent = "Details filled below. Review them, then save your profile.";
   } catch (error) { get("import-status").textContent = error.message; }
   finally { event.target.value = ""; }
 });

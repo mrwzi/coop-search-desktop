@@ -1,5 +1,20 @@
 import { expect, test } from "bun:test";
-import { profileFromLinkedInText } from "./profileImport.ts";
+import { profileFromLinkedInText, profileFromResumeText } from "./profileImport.ts";
+
+test("keeps certifications and awards from a copied profile as match evidence", () => {
+  const profile = profileFromLinkedInText(`Jordan Lee\nTechnology Analyst | Customer Success\nKitchener, Ontario, Canada\nAbout\nI help customers.\nExperience\nSupport Analyst\nExample Company\nLicenses & Certifications\nGoogle IT Support Professional Certificate\nHonors & Awards\nRobotics competition award`);
+  expect(profile.profileText).toContain("Google IT Support Professional Certificate");
+  expect(profile.profileText).toContain("Robotics competition award");
+});
+
+test("reads a résumé header and competency sections without inventing a name", () => {
+  const profile = profileFromResumeText(`Mahan HeidariWaterloo, Ontario, Canada\nSummary\nI build payment systems and support customers.\nCore Competencies\n🟤 Business & Operations: payment workflows, customer service, adminis-\ntrative controls\nProfessional Experience\nFounder and Developer\nBuilt a payments platform.\nEducation\nUniversity of Waterloo Waterloo, Ontario\nBachelor of Arts, Economics\nCo-founded the school Robotics Club.\nSelected Projects\nPortfolio tracker`);
+  expect(profile.name).toBe("Mahan Heidari");
+  expect(profile.location).toBe("Waterloo, Ontario, Canada");
+  expect(profile.skills).toContain("payment workflows");
+  expect(profile.skills).toContain("administrative controls");
+  expect(profile.education).not.toContain("Co-founded");
+});
 import { normalizeProfile, profileQueries } from "./profile.ts";
 
 test("imports a copied LinkedIn profile without a PDF", () => {

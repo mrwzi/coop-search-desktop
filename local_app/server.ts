@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { extractText } from "unpdf";
 import { postingFacts, postingLink, postingLinkTrust, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
-import { profileFromLinkedInText } from "./profileImport.ts";
+import { profileFromLinkedInText, profileFromResumeText } from "./profileImport.ts";
 import { careerPathFor, hasCountry, hasPrecisePostingTime, isCanadianListing, isKnownPostingDate, isRecentPosting, isWithinPostingMinutes, matchesHomeCity, samePosting } from "./matching.ts";
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
@@ -42,7 +42,8 @@ async function importPdf(file: File, linkedinUrl = "") {
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("Choose a résumé PDF.");
   const { text } = await extractText(bytes, { mergePages: true });
   if (typeof text !== "string" || text.trim().length < 80) throw new Error("This PDF has no readable text. Choose a text-based résumé PDF.");
-  const profile = profileFromLinkedInText(text, linkedinUrl);
+  const profile = profileFromResumeText(text);
+  if (linkedinUrl) profile.linkedinUrl = linkedinUrl;
   if (!profile.name && !profile.education && !profile.skills?.length) throw new Error("Could not identify profile details in this résumé. Review the fields manually.");
   return profile;
 }
