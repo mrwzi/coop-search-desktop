@@ -63,3 +63,21 @@ test("Canada-wide general search recognizes Canadian locations without claiming 
   expect(match.dimensions.location).toBe(78);
   expect(match.flags).toContain("Within Canada-wide search area");
 });
+
+test("explicitly closed deadlines and zero openings are not eligible active jobs", () => {
+  const expired = evaluateJob({
+    title: "Business Analyst Co-op, Winter 2027",
+    location: "Waterloo, Ontario, Canada",
+    description: "Four-month Winter 2027 term. Application deadline: January 1, 2020.",
+  }, true, term(), profile);
+  expect(expired.eligibilityVerdict).toBe("FAIL");
+  expect(expired.flags.some(flag => flag.includes("deadline has passed"))).toBe(true);
+
+  const filled = evaluateJob({
+    title: "Business Analyst Co-op, Winter 2027",
+    location: "Waterloo, Ontario, Canada",
+    description: "Four-month Winter 2027 term. Positions Available: 0.",
+  }, true, term(), profile);
+  expect(filled.eligibilityVerdict).toBe("FAIL");
+  expect(filled.flags).toContain("The posting explicitly lists zero available positions");
+});

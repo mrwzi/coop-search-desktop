@@ -68,6 +68,14 @@ export function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnTyp
     eligibilityVerdict = "FAIL";
     eligibilityNotes.push("Posting is no longer accepting applications");
   }
+  if (hiring.positionsAvailable === 0) {
+    eligibilityVerdict = "FAIL";
+    eligibilityNotes.push("The posting explicitly lists zero available positions");
+  }
+  if (hiring.applicationDeadlineStatus === "expired") {
+    eligibilityVerdict = "FAIL";
+    eligibilityNotes.push(`The listed application deadline has passed${hiring.applicationDeadline ? ` (${hiring.applicationDeadline})` : ""}`);
+  }
   const citizenship = /\b(?:must be (?:a )?canadian citizen|canadian citizenship required|permanent resident required|security clearance required)\b/i.test(description);
   const workAuthorization = /\b(?:legally (?:eligible|authorized) to work|legal authorization to work|valid work permit|work authorization)\b/i.test(description);
   if (citizenship || workAuthorization) {

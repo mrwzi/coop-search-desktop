@@ -1,5 +1,10 @@
 ## What changed
 
+- Labels each result link by source type and hides insecure HTTP posting links.
+- Detects explicit expired deadlines and zero-position listings as ineligible.
+- Reuses the current-version Windows app when launched again, avoiding duplicate windows.
+- Keeps optional new-job checks every 30 minutes while the app page is open.
+
 - Starts the downloaded Windows copy on its own reserved port, even when older Co-op Search servers are still running.
 - Adds a minimized **Start Co-op Search.vbs** launcher and removes CI, tests, and contributor files from the downloadable ZIP.
 - Keeps a Windows command launcher available for troubleshooting.

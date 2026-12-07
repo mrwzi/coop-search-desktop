@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { extractText } from "unpdf";
-import { postingFacts, postingLink, studentTitle, workTermDuration } from "./posting.ts";
+import { postingFacts, postingLink, postingLinkTrust, studentTitle, workTermDuration } from "./posting.ts";
 import { normalizeProfile, profileEvidence, profileQueries, type SearchProfile } from "./profile.ts";
 import { profileFromLinkedInText } from "./profileImport.ts";
 import { careerPathFor, hasCountry, hasPrecisePostingTime, isCanadianListing, isKnownPostingDate, isRecentPosting, isWithinPostingMinutes, matchesHomeCity, samePosting } from "./matching.ts";
@@ -375,7 +375,8 @@ const server = Bun.serve({
         for (const job of withinDateWindow) {
           if (!job.title || job.isActive === false || onlyPastTermInTitle(job.title) || (targetTerm && !studentTitle(job.title)) || (mode === "general" && studentTitle(job.title))) continue;
           const path = careerPathFor(job.title);
-          const withLink = { ...job, ...postingLink(job), careerPath: mode === "general" && path === "General student roles" ? "General jobs" : path };
+          const link = postingLink(job);
+          const withLink = { ...job, ...link, sourceTrust: postingLinkTrust(link.postingUrl, job.sourcePortal, link.linkKind), careerPath: mode === "general" && path === "General student roles" ? "General jobs" : path };
           const key = [job.company, job.title, job.location?.split(",")[0]].map(value => normalizeKey(value || "")).join("|");
           const prior = uniqueByRole.get(key);
           const strength = (item: any) => Number(item.linkKind === "source") * 4 + Number(Boolean(item.description)) * 2 + Number(Boolean(item.postingUrl));
@@ -412,7 +413,8 @@ const server = Bun.serve({
           try {
             const detail = await runLinkedIn(["detail", String(job.id)]);
             const merged = { ...job, ...detail, date: detail.date || job.date, url: detail.url || job.url };
-            return { ...merged, ...postingLink(merged), match: evaluateJob(merged, Boolean(merged.description), targetTerm, profile) };
+            const link = postingLink(merged);
+            return { ...merged, ...link, sourceTrust: postingLinkTrust(link.postingUrl, merged.sourcePortal, link.linkKind), match: evaluateJob(merged, Boolean(merged.description), targetTerm, profile) };
           } catch { return job; }
         });
         const evaluatedDetails = detailRuns.flatMap(run => run.status === "fulfilled" ? [run.value] : [])
@@ -482,7 +484,8 @@ const server = Bun.serve({
           ? !isWithinPostingMinutes(job.postedAt || job.date, minuteWindow)
           : days !== "all" && !isRecentPosting(job.date, Number(days)))) continue;
         const path = careerPathFor(job.title);
-        const result = { ...job, ...postingLink(job), careerPath: url.searchParams.get("mode") === "general" && path === "General student roles" ? "General jobs" : path };
+        const link = postingLink(job);
+        const result = { ...job, ...link, sourceTrust: postingLinkTrust(link.postingUrl, job.sourcePortal, link.linkKind), careerPath: url.searchParams.get("mode") === "general" && path === "General student roles" ? "General jobs" : path };
         const key = [job.company, job.title, job.location?.split(",")[0]].map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).join("|");
         const prior = unique.get(key);
         if (!prior || (result.linkKind === "source" && prior.linkKind !== "source")) unique.set(key, result);

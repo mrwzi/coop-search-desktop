@@ -432,6 +432,7 @@ function jobCard(job) {
   const href = externalUrl(job.postingUrl);
   const checks = [...(match?.gaps || []), ...(match?.flags || [])];
   const hiring = match?.hiring || {};
+  const sourceTrust = job.sourceTrust || { kind: job.linkKind === "listing" ? "aggregator" : "external", label: "External site · verify employer domain", host: "" };
   const hiringDetails = [
     hiring.positionsAvailable ? `${hiring.positionsAvailable} position${hiring.positionsAvailable === 1 ? "" : "s"} advertised` : "",
     hiring.applicationDeadline ? `Application deadline listed: ${hiring.applicationDeadline}` : "",
@@ -459,7 +460,8 @@ function jobCard(job) {
           ${match?.targetTermMatch ? '<span class="tag good">Selected term</span>' : ""}
           ${match?.flags?.some(flag => flag.startsWith("Start term needs")) ? '<span class="tag warn">Term to confirm</span>' : ""}
           ${match?.duration === "four-month" ? '<span class="tag good">Four-month option</span>' : ""}
-          ${hiring.positionsAvailable ? `<span class="tag">${escapeHtml(hiring.positionsAvailable)} opening${hiring.positionsAvailable === 1 ? "" : "s"} advertised</span>` : ""}
+          <span class="tag ${["aggregator", "external", "insecure"].includes(sourceTrust.kind) ? "warn" : ""}" title="${escapeHtml(sourceTrust.host || "Source link type")}">${escapeHtml(sourceTrust.label)}</span>
+          ${hiring.positionsAvailable !== null && hiring.positionsAvailable !== undefined ? `<span class="tag">${escapeHtml(hiring.positionsAvailable)} opening${hiring.positionsAvailable === 1 ? "" : "s"} advertised</span>` : ""}
           ${hiring.applicationDeadline ? `<span class="tag warn">Deadline: ${escapeHtml(hiring.applicationDeadline)}</span>` : ""}
           ${match?.eligibilityVerdict === "FAIL" ? '<span class="tag warn">Eligibility mismatch</span>' :
             match?.eligibilityVerdict === "FLAG" ? '<span class="tag warn">Eligibility check</span>' : ""}
@@ -476,8 +478,8 @@ function jobCard(job) {
         ${list("What to verify", checks)}
         ${list("From the posting", match.requirements)}
       </details>` : ""}
-      ${href ? `<a class="posting" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${job.linkKind === "listing" ? "View on FreeHire" : "View posting"} <span aria-hidden="true">↗</span></a>` :
-        '<span class="no-link">Posting link unavailable</span>'}
+      ${href ? `<a class="posting" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer nofollow">${sourceTrust.kind === "job-board" ? "View LinkedIn listing" : sourceTrust.kind === "aggregator" ? "View aggregator listing" : sourceTrust.kind === "hosted-application" ? "Open hosted application" : "View external site"} <span aria-hidden="true">↗</span></a>` :
+        `<span class="no-link">${sourceTrust.kind === "insecure" ? "Insecure HTTP link hidden" : "Posting link unavailable"}</span>`}
     </div>
   </article>`;
 }
