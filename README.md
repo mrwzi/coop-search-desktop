@@ -2,6 +2,18 @@
 
 Search public job listings and compare them with a profile you save on your own computer. No account or cloud server is needed. Internet access is required for live searches.
 
+## App preview
+
+Real screenshots of v0.2.25 with an empty local profile. Co-op mode searches by work term; general mode searches Canadian jobs without requiring a profile. Both offer optional checks every 30 minutes while the page is open and the computer is awake.
+
+<table>
+  <tr><th>Co-op / internship</th><th>General jobs · Canada</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/coop-search.jpg" alt="Co-op search with work-term filters and optional automatic checks" width="360"></td>
+    <td><img src="docs/screenshots/general-search.jpg" alt="General Canadian job search without a required profile" width="360"></td>
+  </tr>
+</table>
+
 ## Start
 
 1. Download the ZIP for your operating system and processor from [GitHub Releases](https://github.com/mrwzi/coop-search-desktop/releases/latest), then extract the whole ZIP. Each release includes [Bun](https://bun.com/docs/installation) and the PDF reader. No separate runtime install or administrator access is required.
