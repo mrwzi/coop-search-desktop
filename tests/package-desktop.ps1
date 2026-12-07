@@ -38,7 +38,7 @@ git -C $root archive --format=tar --output=$archive HEAD -- README.md LICENSE TH
 tar -xf $archive -C $app
 $skills = New-Item -ItemType Directory -Path (Join-Path $app "engine") 
 Move-Item -LiteralPath (Join-Path $app ".agents/skills") -Destination $skills
-Remove-Item -LiteralPath (Join-Path $app ".agents")
+[IO.Directory]::Delete((Join-Path $app ".agents"))
 Push-Location (Join-Path $app "local_app")
 try {
   & $bun install --frozen-lockfile --cache-dir (Join-Path $stage "bun-cache")
