@@ -295,7 +295,6 @@ async function importLinkedIn() {
   button.disabled = true;
   try { localStorage.setItem(linkedinDraftKey, url); } catch {}
   get("import-status").textContent = "Reading LinkedIn profile…";
-  get("pdf-fallback").hidden = true;
   try {
     const data = await request("/api/linkedin-import", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -308,7 +307,6 @@ async function importLinkedIn() {
       await saveProfile();
       get("import-status").textContent = "Imported the public profile details and saved your search profile. Review the suggested career paths before searching.";
     } else {
-      get("pdf-fallback").hidden = false;
       get("profile-state").textContent = "Review details";
       get("import-status").textContent = `Link saved. LinkedIn shared limited public details${data.missing?.length ? `; missing: ${data.missing.join(" and ")}` : ""}. Search jobs now, or add the missing details for personalized matches.`;
     }
@@ -317,6 +315,24 @@ async function importLinkedIn() {
 }
 
 get("import-linkedin").addEventListener("click", importLinkedIn);
+get("import-text").addEventListener("click", async () => {
+  const button = get("import-text");
+  button.disabled = true;
+  get("import-status").textContent = "Reading pasted profile…";
+  try {
+    const data = await request("/api/profile-text-import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
+    });
+    applyImportedProfile(data.profile);
+    updateProfileSummary(data.profile);
+    get("profile-details").open = true;
+    get("import-status").textContent = data.complete
+      ? "Details filled below. Review them, then save your profile."
+      : "Some details were not found. Add your location and roles below, then save.";
+  } catch (error) { get("import-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
 profileForm.elements.namedItem("linkedinUrl").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); importLinkedIn(); }
 });
@@ -330,18 +346,18 @@ get("linkedin-pdf").addEventListener("change", async event => {
   const form = new FormData();
   form.set("file", file);
   form.set("linkedinUrl", profileForm.elements.namedItem("linkedinUrl").value);
-  get("import-status").textContent = "Reading your LinkedIn PDF…";
+  get("import-status").textContent = "Reading your PDF…";
   try {
     const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
     applyImportedProfile(data.profile);
     updateProfileSummary(data.profile);
+    get("profile-details").open = true;
     if (!data.profile.location || !data.profile.targetRoles?.length) {
-      get("import-status").textContent = "Some details could not be identified. Review the highlighted fields and save.";
+      get("import-status").textContent = "Review the fields below. Add a location or roles if they are missing, then save.";
       return;
     }
     await saveProfile();
-    get("pdf-fallback").hidden = true;
-    get("import-status").textContent = `Imported ${activeProfile.name || "your profile"}, education, skills and experience. Job matching is ready.`;
+    get("import-status").textContent = "Profile saved. Check the imported details below before searching.";
   } catch (error) { get("import-status").textContent = error.message; }
   finally { event.target.value = ""; }
 });

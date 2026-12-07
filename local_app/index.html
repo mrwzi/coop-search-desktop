@@ -87,23 +87,30 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Add a LinkedIn link or review your saved details.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">Add your LinkedIn link for personalized matches. You can also search jobs without a profile.</p>
+      <p class="profile-intro">For personalized matches, paste the text from your LinkedIn profile or add a résumé. Review what was found, then search.</p>
       <button id="skip-profile" class="secondary skip-profile" type="button">Search without a profile</button>
       <form id="profile-form">
-        <div class="import-row">
-          <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-          <button id="import-linkedin" type="button">Read public profile</button>
+        <div class="pdf-upload">
+          <strong>1. Paste your LinkedIn profile</strong>
+          <p>Open your profile, select the page text, copy it, and paste it here. The app will pick out your details.</p>
+          <label for="linkedin-text">LinkedIn profile text</label>
+          <textarea id="linkedin-text" rows="5" placeholder="Paste your LinkedIn profile here"></textarea>
+          <button id="import-text" type="button">Use pasted profile</button>
         </div>
-        <div id="pdf-fallback" class="pdf-fallback" hidden>
-          <strong>LinkedIn did not share enough details</strong>
-          <p>Search jobs now, or add a location and career paths below for personalized matches.</p>
-          <details class="optional-pdf"><summary>Use a résumé or LinkedIn PDF instead (optional)</summary>
-            <label class="file-button" for="linkedin-pdf">Choose PDF</label>
-            <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
-          </details>
-        </div>
+        <details class="optional-pdf"><summary>Or add your résumé (PDF)</summary>
+          <p>The app reads a text-based résumé PDF and fills the fields it can identify.</p>
+          <label class="file-button" for="linkedin-pdf">Choose résumé PDF</label>
+          <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
+        </details>
+        <details class="optional-pdf"><summary>Have only a LinkedIn link?</summary>
+          <p>Public LinkedIn pages may hide most details. A link alone may not create a complete profile.</p>
+          <div class="import-row">
+            <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
+            <button id="import-linkedin" type="button">Try public link</button>
+          </div>
+        </details>
         <details id="profile-details" class="profile-details">
-          <summary>Review your profile details</summary>
+          <summary>2. Review your profile details</summary>
           <div class="profile-fields">
             <label>Name <input name="name" placeholder="Your name"></label>
             <label>City and region <input name="location" placeholder="Your city, region, country" required></label>

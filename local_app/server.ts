@@ -39,11 +39,11 @@ function json(data: unknown, status = 200, headers: HeadersInit = {}) {
 async function importPdf(file: File, linkedinUrl = "") {
   if (file.size > 8 * 1024 * 1024) throw new Error("Use a PDF smaller than 8 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("Choose a LinkedIn PDF profile export.");
+  if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("Choose a résumé PDF.");
   const { text } = await extractText(bytes, { mergePages: true });
-  if (typeof text !== "string" || text.trim().length < 80) throw new Error("This PDF has no readable profile text. Export a text-based LinkedIn PDF.");
+  if (typeof text !== "string" || text.trim().length < 80) throw new Error("This PDF has no readable text. Choose a text-based résumé PDF.");
   const profile = profileFromLinkedInText(text, linkedinUrl);
-  if (!profile.name && !profile.education && !profile.skills?.length) throw new Error("Could not identify profile details in this PDF. Try a LinkedIn profile export.");
+  if (!profile.name && !profile.education && !profile.skills?.length) throw new Error("Could not identify profile details in this résumé. Review the fields manually.");
   return profile;
 }
 
@@ -277,14 +277,21 @@ const options = {
         return json({ profile: { linkedinUrl: profile.linkedinUrl }, complete: false, source: "link only", missing: ["your city or preferred job location", "career paths to explore"], message: "LinkedIn did not make profile details public to this request. Your link is saved; add your location and career paths below. You can optionally upload a résumé or LinkedIn PDF for a fuller import." });
       }
     }
+    if (url.pathname === "/api/profile-text-import" && request.method === "POST") {
+      const data = await request.json().catch(() => ({})) as { text?: unknown; linkedinUrl?: unknown };
+      if (typeof data.text !== "string" || data.text.trim().length < 80 || data.text.length > 50000) return json({ error: "Paste at least 80 characters of profile text (maximum 50,000)." }, 400);
+      const linkedinUrl = normalizeProfile({ linkedinUrl: data.linkedinUrl }).linkedinUrl;
+      const profile = normalizeProfile(profileFromLinkedInText(data.text, linkedinUrl));
+      return json({ profile, complete: Boolean(profile.location && profile.targetRoles?.length) });
+    }
     if (url.pathname === "/api/profile-pdf-import" && request.method === "POST") {
       try {
         const form = await request.formData();
         const file = form.get("file");
-        if (!(file instanceof File)) return json({ error: "Choose a LinkedIn PDF profile export." }, 400);
+        if (!(file instanceof File)) return json({ error: "Choose a résumé PDF." }, 400);
         const linkedinUrl = normalizeProfile({ linkedinUrl: form.get("linkedinUrl") }).linkedinUrl;
         const profile = await importPdf(file, linkedinUrl);
-        return json({ profile, source: "uploaded LinkedIn PDF", complete: true });
+        return json({ profile, source: "uploaded résumé PDF", complete: Boolean(profile.location && profile.targetRoles?.length) });
       } catch (error) { return json({ error: error instanceof Error ? error.message : "Could not read the PDF." }, 400); }
     }
     if (url.pathname === "/api/profile") {

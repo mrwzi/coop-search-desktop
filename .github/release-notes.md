@@ -1,8 +1,8 @@
 ## What changed
 
-- Simplifies the first screen so profile setup stays closed until you choose it.
-- Shows when the local engine goes offline, even if the browser page stays open.
-- Explains when LinkedIn shares too little public profile data for personalized matching.
+- Lets users paste their LinkedIn profile text to fill search details, with review before saving.
+- Offers text-based résumé PDFs as another import option.
+- Keeps the public LinkedIn link optional because it may share too little information.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
 
 ## Download and run
