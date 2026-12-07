@@ -7,8 +7,8 @@ APP_DIR="$DATA_HOME/coop-search-desktop"
 BIN_DIR="${XDG_BIN_HOME:-$HOME/.local/bin}"
 APP_HOME="$DATA_HOME/applications"
 
-if ! command -v bun >/dev/null 2>&1; then
-  echo "Install Bun once from https://bun.sh/docs/installation, then run this installer again."
+if [ ! -f "$SOURCE_DIR/runtime/bun" ] && ! command -v bun >/dev/null 2>&1; then
+  echo "Download the Linux release ZIP with the included runtime."
   exit 1
 fi
 if ! command -v tar >/dev/null 2>&1; then
@@ -17,6 +17,10 @@ if ! command -v tar >/dev/null 2>&1; then
 fi
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$APP_HOME"
+if [ "$SOURCE_DIR" = "$(cd -- "$APP_DIR" && pwd)" ]; then
+  echo "Co-op Search is already installed. Open it from the application menu."
+  exit 0
+fi
 tar -C "$SOURCE_DIR" \
   --exclude='./.git' --exclude='./.git/*' \
   --exclude='./local_app/node_modules' --exclude='./local_app/node_modules/*' \
@@ -24,10 +28,11 @@ tar -C "$SOURCE_DIR" \
   --exclude='./.env' --exclude='./.env.*' \
   -cf - . | tar -C "$APP_DIR" -xf -
 
-cat > "$BIN_DIR/coop-search" <<EOF
-#!/usr/bin/env bash
-exec bash "$APP_DIR/start-macos-linux.sh" "\$@"
-EOF
+if [ -f "$SOURCE_DIR/runtime/bun" ]; then
+  mkdir -p "$APP_DIR/local_app/node_modules"
+  cp -R "$SOURCE_DIR/local_app/node_modules/unpdf" "$APP_DIR/local_app/node_modules/"
+fi
+printf '#!/usr/bin/env bash\nexec bash %q "$@"\n' "$APP_DIR/start-macos-linux.sh" > "$BIN_DIR/coop-search"
 chmod 755 "$BIN_DIR/coop-search" "$APP_DIR/start-macos-linux.sh"
 
 desktop_escape() {

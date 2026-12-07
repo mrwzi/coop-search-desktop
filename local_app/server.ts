@@ -140,14 +140,14 @@ async function inBatches<T, R>(items: T[], operation: (item: T) => Promise<R>) {
 }
 
 async function runLinkedIn(args: string[]) {
-  const proc = Bun.spawn(["bun", "run", cli, ...args, "--format", "json"], { cwd: root, stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([process.execPath, "run", cli, ...args, "--format", "json"], { cwd: root, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (exitCode !== 0) throw new Error(stderr.trim() || "LinkedIn search failed");
   return JSON.parse(stdout);
 }
 
 async function runFreeHire(args: string[]) {
-  const proc = Bun.spawn(["bun", "run", freehireCli, ...args, "--format", "json"], { cwd: root, stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([process.execPath, "run", freehireCli, ...args, "--format", "json"], { cwd: root, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, exitCode] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
   if (exitCode !== 0) throw new Error(stderr.trim() || "FreeHire search failed");
   return JSON.parse(stdout);
@@ -174,11 +174,10 @@ function inProfileMarket(job: any, profile: SearchProfile) {
   return matchesHomeCity(profile.location, place) || (Boolean(profile.country) && job.work_mode === "remote" && hasCountry(job, profile.country));
 }
 
-const server = Bun.serve({
+const options = {
   hostname,
-  port: Number(process.env.JOB_ENGINE_PORT || process.env.PORT || 3210),
   idleTimeout: 120,
-  async fetch(request) {
+  async fetch(request: Request, server: Bun.Server<undefined>) {
     const url = new URL(request.url);
     if (url.pathname === "/") return new Response(html, { headers: { "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
     const asset = dashboardAssets.get(url.pathname);
@@ -191,7 +190,7 @@ const server = Bun.serve({
       if (!origin || origin !== expectedOrigin || request.headers.get("sec-fetch-site") === "cross-site") return json({ error: "Request origin was rejected." }, 403);
       if (Number(request.headers.get("content-length") || 0) > 9 * 1024 * 1024) return json({ error: "Request is too large." }, 413);
     }
-    if (url.pathname === "/api/health") return json({ ok: true, engine: "job-search", version: appVersion, mode: localMode ? "local" : "accounts", accounts: !localMode });
+    if (url.pathname === "/api/health") return json({ ok: true, engine: "job-search", version: appVersion, mode: localMode ? "local" : "accounts", accounts: !localMode, instance: localMode ? process.env.JOB_ENGINE_INSTANCE : undefined });
     const account = localMode ? { id: "local", email: "" } : currentAccount(request);
     const savedProfile = () => localMode ? getLocalProfile() : getProfile(account!.id);
     const client = process.env.JOB_ENGINE_TRUST_PROXY === "1"
@@ -501,7 +500,14 @@ const server = Bun.serve({
       return json({ error: error instanceof Error ? error.message : "Search engine failed." }, 502);
     }
   },
-});
+};
 
-console.log(`AI Job Search dashboard: ${server.url}`);
+export function startServer(port: number) {
+  return Bun.serve({ ...options, port });
+}
+
+if (import.meta.main) {
+  const server = startServer(Number(process.env.JOB_ENGINE_PORT || process.env.PORT || 3210));
+  console.log(`AI Job Search dashboard: ${server.url}`);
+}
 

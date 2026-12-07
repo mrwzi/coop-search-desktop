@@ -7,7 +7,7 @@ test("public accounts keep profiles private and support the full account lifecyc
   const directory = mkdtempSync(join(tmpdir(), "coop-auth-"));
   const port = 36000 + Math.floor(Math.random() * 10000);
   const origin = `http://127.0.0.1:${port}`;
-  const spawnServer = () => Bun.spawn(["bun", "run", join(import.meta.dir, "server.ts")], {
+  const spawnServer = () => Bun.spawn([process.execPath, "run", join(import.meta.dir, "server.ts")], {
     cwd: join(import.meta.dir, ".."),
     env: { ...process.env, JOB_ENGINE_PUBLIC: "1", JOB_ENGINE_PORT: String(port), JOB_ENGINE_DB_PATH: join(directory, "accounts.sqlite") },
     stdout: "ignore", stderr: "pipe",

@@ -1,75 +1,54 @@
 name: Desktop release
 on:
   push:
-    tags:
-      - "v*"
-permissions:
-  contents: write
+    tags: ["v*"]
+  workflow_dispatch:
+
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
+  package:
+    name: Package and test ${{ matrix.target }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        # macOS is covered by the full desktop.yml matrix on every main-branch push.
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - { os: windows-latest, target: windows-x64 }
+          - { os: windows-11-arm, target: windows-arm64 }
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+          - { os: macos-latest, target: macos-arm64 }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-        working-directory: local_app
-      - run: bun test
-        working-directory: local_app
-      - name: Verify Linux installer
-        if: runner.os == 'Linux'
-        run: bash tests/linux-installer-smoke.sh
+      - name: Build and test the extracted download
+        shell: pwsh
+        run: ./tests/package-desktop.ps1 -Target '${{ matrix.target }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
-    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
         with:
-          fetch-depth: 0
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-        working-directory: local_app
-      - name: Build clean desktop download
-        run: |
-          mkdir -p "dist/package/Co-op Search/App"
-          package="dist/package/Co-op Search"
-          git archive --format=tar "$GITHUB_SHA" \
-            README.md LICENSE THIRD_PARTY_LICENSE.txt \
-            start-windows.cmd start-windows.vbs select-windows-port.ps1 \
-            start-macos-linux.sh install-linux.sh local_app \
-            .agents/skills/linkedin-search/cli .agents/skills/freehire-search/cli \
-            | tar -x -C "$package/App"
-          mkdir -p "$package/App/engine/skills/linkedin-search" "$package/App/engine/skills/freehire-search"
-          mv "$package/App/.agents/skills/linkedin-search/cli" "$package/App/engine/skills/linkedin-search/cli"
-          mv "$package/App/.agents/skills/freehire-search/cli" "$package/App/engine/skills/freehire-search/cli"
-          rm -rf "$package/App/.agents"
-          mv "$package/App/start-windows.cmd" "$package/App/Start Co-op Search.cmd"
-          mv "$package/App/start-windows.vbs" "$package/Start Co-op Search.vbs"
-          find "$package/App/local_app" -type f -name '*.test.ts' -delete
-          mkdir -p "$package/App/local_app/node_modules"
-          cp -Lr local_app/node_modules/unpdf "$package/App/local_app/node_modules/unpdf"
-          test -f "$package/Start Co-op Search.vbs"
-          test -f "$package/App/Start Co-op Search.cmd"
-          test -f "$package/App/local_app/node_modules/unpdf/dist/index.mjs"
-          test -f "$package/App/engine/skills/linkedin-search/cli/src/cli.ts"
-          test -f "$package/App/engine/skills/freehire-search/cli/src/cli.ts"
-          test ! -e "$package/App/.github"
-          test ! -e "$package/App/tests"
-          test "$(find "$package" -mindepth 1 -maxdepth 1 | wc -l)" -eq 2
-          (cd dist/package && zip -qr "../coop-search-desktop-${GITHUB_REF_NAME}.zip" "Co-op Search")
-      - name: Publish GitHub release
+          path: dist
+          merge-multiple: true
+      - name: Publish tested downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" \
-              "dist/coop-search-desktop-${GITHUB_REF_NAME}.zip" \
-              --title "Co-op Search Desktop ${GITHUB_REF_NAME}" \
-              --notes-file .github/release-notes.md
-          fi
+          [[ "$GITHUB_REF" == refs/tags/v* ]]
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag \
+            --title "Co-op Search Desktop ${GITHUB_REF_NAME}" \
+            --notes-file .github/release-notes.md

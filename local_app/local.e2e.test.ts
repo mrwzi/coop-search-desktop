@@ -7,7 +7,7 @@ test("local edition saves a profile without an account across restarts", async (
   const directory = mkdtempSync(join(tmpdir(), "coop-local-"));
   const port = 36000 + Math.floor(Math.random() * 10000);
   const origin = `http://127.0.0.1:${port}`;
-  const spawnServer = () => Bun.spawn(["bun", "run", join(import.meta.dir, "server.ts")], {
+  const spawnServer = () => Bun.spawn([process.execPath, "run", join(import.meta.dir, "server.ts")], {
     cwd: join(import.meta.dir, ".."),
     env: { ...process.env, JOB_ENGINE_LOCAL: "1", JOB_ENGINE_PUBLIC: "0", JOB_ENGINE_HOST: "127.0.0.1", JOB_ENGINE_PORT: String(port), JOB_ENGINE_DB_PATH: join(directory, "profile.sqlite") },
     stdout: "ignore", stderr: "pipe",
@@ -30,7 +30,7 @@ test("local edition saves a profile without an account across restarts", async (
   };
   try {
     await waitUntilReady();
-    expect((await call("/api/health")).data).toMatchObject({ version: "0.2.23", mode: "local", accounts: false });
+    expect((await call("/api/health")).data).toMatchObject({ version: "0.2.24", mode: "local", accounts: false });
     expect((await call("/api/auth/me")).data).toMatchObject({ localMode: true, account: { id: "local" } });
     expect((await call("/api/auth/signup", "POST", { email: "a@b.com", password: "password-password" })).status).toBe(404);
     expect((await call("/api/profile")).data.profileRequired).toBe(true);
