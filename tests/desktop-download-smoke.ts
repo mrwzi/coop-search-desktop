@@ -62,5 +62,13 @@ try {
     await app.exited;
   }
   older.stop(true);
-  await rm(temporary, { recursive: true, force: true });
+  for (let retries = 8; ; retries--) {
+    try {
+      await rm(temporary, { recursive: true, force: true });
+      break;
+    } catch (error) {
+      if (!retries || !["EBUSY", "EPERM", "ENOTEMPTY"].includes((error as NodeJS.ErrnoException).code || "")) throw error;
+      await Bun.sleep(250);
+    }
+  }
 }
