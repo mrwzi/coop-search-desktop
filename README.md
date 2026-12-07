@@ -4,7 +4,7 @@ Search public job listings and compare them with a profile you save on your own 
 
 ## App preview
 
-Real screenshots of v0.2.25 with an empty local profile. Co-op mode searches by work term; general mode searches Canadian jobs without requiring a profile. Both offer optional checks every 30 minutes while the page is open and the computer is awake.
+Real screenshots of the app with an empty local profile. Co-op mode searches by work term; general mode searches Canadian jobs without requiring a profile. Both offer optional checks every 30 minutes while the page is open and the computer is awake.
 
 <table>
   <tr><th>Co-op / internship</th><th>General jobs · Canada</th></tr>

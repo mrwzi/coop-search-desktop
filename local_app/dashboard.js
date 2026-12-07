@@ -310,7 +310,7 @@ async function importLinkedIn() {
     } else {
       get("pdf-fallback").hidden = false;
       get("profile-state").textContent = "Review details";
-      get("import-status").textContent = data.message || "Imported what LinkedIn makes public. Review any missing location or career paths before personalized matching.";
+      get("import-status").textContent = `Link saved. LinkedIn shared limited public details${data.missing?.length ? `; missing: ${data.missing.join(" and ")}` : ""}. Search jobs now, or add the missing details for personalized matches.`;
     }
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
@@ -741,10 +741,18 @@ term.addEventListener("change", () => {
 });
 setSearchMode(searchMode);
 
-request("/api/health").then(() => {
-  get("connection").textContent = "Job search ready";
-  get("connection").dataset.ready = "true";
-}).catch(() => { get("connection").textContent = "Engine unavailable"; });
+async function checkEngineConnection() {
+  try {
+    await request("/api/health", { signal: AbortSignal.timeout(3000), cache: "no-store" });
+    get("connection").textContent = "Job search ready";
+    get("connection").dataset.ready = "true";
+  } catch {
+    get("connection").textContent = "Engine offline · reopen the app";
+    get("connection").dataset.ready = "false";
+  }
+}
+void checkEngineConnection();
+setInterval(checkEngineConnection, 15000);
 let termRefresh = null;
 function refreshTerms() {
   if (termRefresh) return termRefresh;
@@ -811,7 +819,7 @@ async function loadAccountProfile() {
     manualForm.elements.namedItem("location").value = "";
     get("profile-state").textContent = "Set up your profile";
     updateProfileSummary(null);
-    get("profile-setup").open = true;
+    get("profile-setup").open = false;
     if (browserProfile?.location && browserProfile?.targetRoles) {
       applyImportedProfile(browserProfile);
       manualForm.elements.namedItem("location").value = browserProfile.location;

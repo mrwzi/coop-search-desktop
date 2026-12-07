@@ -87,16 +87,16 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Add a LinkedIn link or review your saved details.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">A profile is optional. Search by job title now; add profile details only if you want personalized match scores. LinkedIn may limit what a public link shares.</p>
-      <button id="skip-profile" class="secondary skip-profile" type="button">Skip profile and search by role</button>
+      <p class="profile-intro">Add your LinkedIn link for personalized matches. You can also search jobs without a profile.</p>
+      <button id="skip-profile" class="secondary skip-profile" type="button">Search without a profile</button>
       <form id="profile-form">
         <div class="import-row">
           <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-          <button id="import-linkedin" type="button">Import profile</button>
+          <button id="import-linkedin" type="button">Read public profile</button>
         </div>
         <div id="pdf-fallback" class="pdf-fallback" hidden>
-          <strong>LinkedIn shared limited details</strong>
-          <p>Your link is saved. No upload or profile text is required to search. Add a job title in “Search a specific role” for live listings; profile details only improve personalized matching.</p>
+          <strong>LinkedIn did not share enough details</strong>
+          <p>Search jobs now, or add a location and career paths below for personalized matches.</p>
           <details class="optional-pdf"><summary>Use a résumé or LinkedIn PDF instead (optional)</summary>
             <label class="file-button" for="linkedin-pdf">Choose PDF</label>
             <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">

@@ -1,8 +1,9 @@
 ## What changed
 
-- Bundles the runtime and PDF reader in each Windows, Linux, and macOS download.
-- Starts on a free local address when an older app occupies the default port.
-- Keeps the Linux application menu installer and uses a Windows launcher that does not need PowerShell or VBScript.
+- Simplifies the first screen so profile setup stays closed until you choose it.
+- Shows when the local engine goes offline, even if the browser page stays open.
+- Explains when LinkedIn shares too little public profile data for personalized matching.
+- Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
 
 ## Download and run
 
