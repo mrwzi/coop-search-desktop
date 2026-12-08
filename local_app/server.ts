@@ -283,7 +283,7 @@ const options = {
       if (typeof data.text !== "string" || data.text.trim().length < 80 || data.text.length > 50000) return json({ error: "Paste at least 80 characters of profile text (maximum 50,000)." }, 400);
       const linkedinUrl = normalizeProfile({ linkedinUrl: data.linkedinUrl }).linkedinUrl;
       const profile = normalizeProfile(profileFromLinkedInText(data.text, linkedinUrl));
-      return json({ profile, complete: Boolean(profile.location && profile.targetRoles?.length) });
+      return json({ profile, complete: Boolean(profile.name && profile.location && profile.targetRoles?.length) });
     }
     if (url.pathname === "/api/profile-pdf-import" && request.method === "POST") {
       try {
@@ -292,7 +292,7 @@ const options = {
         if (!(file instanceof File)) return json({ error: "Choose a résumé PDF." }, 400);
         const linkedinUrl = normalizeProfile({ linkedinUrl: form.get("linkedinUrl") }).linkedinUrl;
         const profile = await importPdf(file, linkedinUrl);
-        return json({ profile, source: "uploaded résumé PDF", complete: Boolean(profile.location && profile.targetRoles?.length) });
+        return json({ profile, source: "uploaded résumé PDF", complete: Boolean(profile.name && profile.location && profile.targetRoles?.length) });
       } catch (error) { return json({ error: error instanceof Error ? error.message : "Could not read the PDF." }, 400); }
     }
     if (url.pathname === "/api/profile") {

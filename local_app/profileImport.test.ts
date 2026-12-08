@@ -7,6 +7,14 @@ test("keeps certifications and awards from a copied profile as match evidence", 
   expect(profile.profileText).toContain("Robotics competition award");
 });
 
+test("stops a copied profile before sidebar suggestions and private chat", () => {
+  const profile = profileFromLinkedInText(`Search\nHome\nMy Network\nCover photo\nAvery Chen\nData Analyst | Research\nToronto, Ontario, Canada\nAbout\nI use SQL and Python for reporting.\nExperience\nResearch Assistant\nExample University\nBuilt data reports.\nProfile language\nEnglish\nWho your viewers also viewed\nAnother Person\nMessaging\nPrivate conversation text`);
+  expect(profile.name).toBe("Avery Chen");
+  expect(profile.profileText).toContain("Built data reports");
+  expect(profile.profileText).not.toContain("Another Person");
+  expect(profile.profileText).not.toContain("Private conversation");
+});
+
 test("reads a résumé header and competency sections without inventing a name", () => {
   const profile = profileFromResumeText(`Mahan HeidariWaterloo, Ontario, Canada\nSummary\nI build payment systems and support customers.\nCore Competencies\n🟤 Business & Operations: payment workflows, customer service, adminis-\ntrative controls\nProfessional Experience\nFounder and Developer\nBuilt a payments platform.\nEducation\nUniversity of Waterloo Waterloo, Ontario\nBachelor of Arts, Economics\nCo-founded the school Robotics Club.\nSelected Projects\nPortfolio tracker`);
   expect(profile.name).toBe("Mahan Heidari");

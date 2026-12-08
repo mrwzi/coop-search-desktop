@@ -87,21 +87,24 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Paste your LinkedIn profile or add a résumé for tailored matches.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">Paste your LinkedIn page or upload a résumé, review the filled fields, then save. You can also search without a profile.</p>
+      <p class="profile-intro">For personal matches, choose one option below. We fill what we can; you review before saving. Job search also works without a profile.</p>
       <button id="skip-profile" class="secondary skip-profile" type="button">Search without a profile</button>
       <form id="profile-form">
-        <div class="pdf-upload">
-          <strong>1. Paste your LinkedIn profile</strong>
-          <p>On your LinkedIn profile, press <kbd>Ctrl+A</kbd>, then <kbd>Ctrl+C</kbd>. Click below and press <kbd>Ctrl+V</kbd>. On Mac, use <kbd>⌘</kbd> instead of Ctrl. Expand any hidden sections you want included before copying.</p>
-          <label for="linkedin-text">LinkedIn profile text</label>
-          <textarea id="linkedin-text" rows="5" placeholder="Paste your LinkedIn profile here"></textarea>
-          <button id="import-text" type="button">Fill profile from text</button>
+        <div class="profile-import-grid">
+          <div class="pdf-upload">
+            <strong>Paste your LinkedIn page</strong>
+            <p>Open your profile, expand any sections you need, then press <kbd>Ctrl+A</kbd> and <kbd>Ctrl+C</kbd>. Paste below with <kbd>Ctrl+V</kbd>. On Mac, use <kbd>⌘</kbd>.</p>
+            <label for="linkedin-text">Copied page text</label>
+            <textarea id="linkedin-text" rows="5" placeholder="Paste your LinkedIn profile page"></textarea>
+            <button id="import-text" type="button">Read copied page</button>
+          </div>
+          <div class="pdf-upload resume-upload">
+            <strong>Or upload a résumé PDF</strong>
+            <p>Choose your regular résumé PDF. A LinkedIn export is not required.</p>
+            <label class="file-button" for="linkedin-pdf">Choose résumé PDF</label>
+            <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
+          </div>
         </div>
-        <details class="optional-pdf"><summary>Or add your résumé (PDF)</summary>
-          <p>The app reads a text-based résumé PDF and fills the fields it can identify.</p>
-          <label class="file-button" for="linkedin-pdf">Choose résumé PDF</label>
-          <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
-        </details>
         <details class="optional-pdf"><summary>Have only a LinkedIn link?</summary>
           <p>Public LinkedIn pages may hide most details. A link alone may not create a complete profile.</p>
           <div class="import-row">

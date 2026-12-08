@@ -18,6 +18,10 @@ const sectionAliases: Record<string, string[]> = {
   activity: ["activity", "attività", "attivita"],
   recommendations: ["recommendations", "raccomandazioni"],
   interests: ["interests", "interessi"],
+  "profile language": ["profile language"],
+  "public profile & url": ["public profile & url"],
+  "who your viewers also viewed": ["who your viewers also viewed"],
+  "people you may know": ["people you may know"],
 };
 const sectionNames = new Set(Object.values(sectionAliases).flat());
 const sectionMatches = (line: string, ...names: string[]) => names
@@ -95,7 +99,9 @@ export function profileFromLinkedInText(rawText: string, linkedinUrl = ""): Part
     }
   }
   const start = identityIndex >= 0 ? identityIndex : headlineIndex >= 0 ? headlineIndex : 0;
-  const profileLines = lines.slice(start);
+  const end = lines.findIndex((line, index) => index > start && sectionMatches(line,
+    "profile language", "public profile & url", "who your viewers also viewed", "people you may know"));
+  const profileLines = lines.slice(start, end < 0 ? undefined : end);
   const firstSection = profileLines.findIndex(line => sectionMatches(line, "summary", "experience", "education"));
   const header = profileLines.slice(0, firstSection < 0 ? Math.min(profileLines.length, 30) : firstSection);
   const headline = headlineIndex >= start ? lines[headlineIndex] : header.find(line => /\s@\s|\s\|\s/.test(line)) || "";

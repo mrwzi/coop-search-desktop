@@ -1,7 +1,8 @@
 ## What changed
 
-- Lets users paste their LinkedIn profile text to fill search details, with review before saving.
-- Offers text-based résumé PDFs as another import option.
+- Shows LinkedIn page paste and regular résumé PDF as two clear profile import choices.
+- Stops copied LinkedIn text before sidebar suggestions and private chat content.
+- Requires a real name, location, and career areas before reporting an import as complete.
 - Keeps the public LinkedIn link optional because it may share too little information.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
 
