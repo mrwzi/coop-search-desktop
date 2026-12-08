@@ -69,7 +69,7 @@ function updateProfileSummary(profile = activeProfile) {
   const preview = get("profile-preview");
   if (!preview) return;
   if (!profile) {
-    preview.textContent = "Add a LinkedIn link or review your saved details.";
+    preview.textContent = "Paste your LinkedIn profile or add a résumé for tailored matches.";
     return;
   }
   const name = String(profile.name || "").trim();
@@ -95,7 +95,7 @@ function setSearchMode(mode, clearResults = false) {
   get("engine-title").textContent = general ? "Find jobs across Canada" : "Find my co-op matches";
   get("engine-help").textContent = general
     ? activeProfile ? "Search a role, or leave it blank to explore your saved career paths." : "Enter a role or skill. A LinkedIn profile is optional."
-    : "Select your upcoming term. Add a LinkedIn link for tailored matching, or search a role below.";
+    : "Select a work term. For tailored matches, paste your LinkedIn profile or add a résumé below.";
   get("term-field").hidden = general;
   get("general-query-field").hidden = !general;
   get("general-location-field").hidden = !general;
@@ -300,16 +300,14 @@ async function importLinkedIn() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
     });
-    if (activeProfile?.linkedinUrl !== data.profile?.linkedinUrl) clearImportedDetails();
+    clearImportedDetails();
     applyImportedProfile(data.profile || {});
     updateProfileSummary(data.profile || {});
-    if (data.complete) {
-      await saveProfile();
-      get("import-status").textContent = "Imported the public profile details and saved your search profile. Review the suggested career paths before searching.";
-    } else {
-      get("profile-state").textContent = "Review details";
-      get("import-status").textContent = `Link saved. LinkedIn shared limited public details${data.missing?.length ? `; missing: ${data.missing.join(" and ")}` : ""}. Search jobs now, or add the missing details for personalized matches.`;
-    }
+    get("profile-details").open = true;
+    get("profile-state").textContent = "Review details";
+    get("import-status").textContent = data.complete
+      ? "Public details filled below. Review and save them."
+      : "This link shared limited public details. Paste your LinkedIn page above, or search without a profile.";
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
 }
@@ -324,6 +322,7 @@ get("import-text").addEventListener("click", async () => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
     });
+    clearImportedDetails();
     applyImportedProfile(data.profile);
     updateProfileSummary(data.profile);
     get("profile-details").open = true;
@@ -349,6 +348,7 @@ get("linkedin-pdf").addEventListener("change", async event => {
   get("import-status").textContent = "Reading your PDF…";
   try {
     const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
+    clearImportedDetails();
     applyImportedProfile(data.profile);
     updateProfileSummary(data.profile);
     get("profile-details").open = true;
@@ -417,7 +417,7 @@ function showInitialState() {
     ? hasProfile ? "Search one role, or leave it blank to explore your saved career paths. No term or LinkedIn import is required." : "Enter a role or skill above. You can search without a LinkedIn profile or account."
     : hasProfile
     ? "Your profile is ready. Choose a work term above and start the search."
-    : "Add your LinkedIn profile above to compare jobs with your experience, or search for a specific role.";
+    : "Paste your LinkedIn profile or add a résumé above for tailored matches, or search for a specific role.";
   const action = document.createElement("button");
   action.type = "button";
   action.className = "empty-action";
