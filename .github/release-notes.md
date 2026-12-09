@@ -7,7 +7,7 @@
 - Shows a live status and countdown for the next 30-minute job check.
 - Searches Canadian profiles across Canada and adds student-focused co-op and internship query variants for each saved career path.
 - Increases company-listing results per query and shows that source coverage depends on provider indexing.
-- Fetches page two from a provider when page one is full, preserves page-one results if page two fails, and reports the number of pages checked.
+- Fetches up to three result pages per query when pages remain full, stops at a short page, preserves successful pages if a later page fails, and reports page coverage.
 - Rejects US-only locations when provider country facets conflict with the visible location, and keeps explicit cross-border Canada listings.
 - Keeps automatic live-check retries quiet while a search is already in progress, so the status does not show a stale overlap warning.
 - Clarifies the LinkedIn copy step and avoids copying open chat or menu content.

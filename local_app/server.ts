@@ -8,7 +8,7 @@ import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
 import { evaluateJob } from "./evaluation.ts";
 import { buildSearchTerms } from "./searchPlan.ts";
-import { readSecondPage } from "./searchPages.ts";
+import { readPages } from "./searchPages.ts";
 
 const root = join(import.meta.dir, "..");
 const packageMetadata = await Bun.file(join(import.meta.dir, "package.json")).json();
@@ -353,9 +353,9 @@ const options = {
         const searchLocation = profile.country === "CA" ? "Canada" : profile.location;
         const linkedinSearches = terms.map(query => ({ query, location: searchLocation }));
         const [searches, freehireRuns] = await Promise.all([
-          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => readSecondPage(10, page =>
+          useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => readPages(10, page =>
             runLinkedIn(["search", "--query", query, "--location", location, ...linkedinAge, "--page", String(page), "--limit", "10"]))) : Promise.resolve([]),
-          useOther && profile.country ? inBatches(terms, query => readSecondPage(25, page =>
+          useOther && profile.country ? inBatches(terms, query => readPages(25, page =>
             runFreeHire(["search", "--query", query, "--country", profile.country, ...otherAge, "--page", String(page), "--limit", "25", "--description-format", "text"]))) : Promise.resolve([]),
         ]);
         const failures = { LinkedIn: searches.filter(run => run.status === "rejected").length, FreeHire: freehireRuns.filter(run => run.status === "rejected").length };
