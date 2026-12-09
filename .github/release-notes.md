@@ -1,8 +1,9 @@
 ## What changed
 
-- Shows LinkedIn page paste and regular résumé PDF as two clear profile import choices.
+- Saves complete LinkedIn page and résumé imports automatically, then starts finding matches.
+- Keeps the specific-title search closed and clearly optional after importing a profile.
+- Asks for review only when the import is missing essential details.
 - Stops copied LinkedIn text before sidebar suggestions and private chat content.
-- Requires a real name, location, and career areas before reporting an import as complete.
 - Keeps the public LinkedIn link optional because it may share too little information.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
 

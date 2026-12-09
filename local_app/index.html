@@ -87,7 +87,7 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Paste your LinkedIn profile or add a résumé for tailored matches.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">For personal matches, choose one option below. We fill what we can; you review before saving. Job search also works without a profile.</p>
+      <p class="profile-intro">Choose one option below. If we find enough details, the app saves your profile and starts searching automatically. You can edit it later.</p>
       <button id="skip-profile" class="secondary skip-profile" type="button">Search without a profile</button>
       <form id="profile-form">
         <div class="profile-import-grid">
@@ -113,7 +113,7 @@
           </div>
         </details>
         <details id="profile-details" class="profile-details">
-          <summary>2. Review and save your profile</summary>
+          <summary>Review or edit profile details</summary>
           <div class="profile-fields">
             <label>Name <input name="name" placeholder="Your name"></label>
             <label>City and region <input name="location" placeholder="Your city, region, country" required></label>
@@ -134,7 +134,7 @@
     </details>
 
     <details class="manual panel">
-      <summary><span class="tool-title">Search a specific role</span><span class="tool-subtitle">Optional</span></summary>
+      <summary><span class="tool-title">Search by job title instead</span><span class="tool-subtitle">Optional</span></summary>
       <form id="manual-form">
         <label>Role or skills <input name="query" placeholder="Leave blank to search your saved profile"></label>
         <label>Location <input name="location" value="Canada" placeholder="City, region, country"></label>
@@ -155,7 +155,7 @@
         </label>
         <button type="submit">Search jobs</button>
       </form>
-      <p id="manual-search-status" class="term-status" role="status">Leave the role blank to search and rank jobs against your saved profile.</p>
+      <p id="manual-search-status" class="term-status" role="status">Use this only when you want to search one specific title. Your profile search is above.</p>
     </details>
     </div>
 

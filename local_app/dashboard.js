@@ -138,8 +138,28 @@ async function saveProfile() {
   updateProfileSummary(activeProfile);
   profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
   manualForm.elements.namedItem("location").value = activeProfile.location || "";
+  document.querySelector(".manual").open = false;
+  get("manual-search-status").textContent = "Optional: enter a job title only if you want to narrow the search.";
   configureWatcher();
   showInitialState();
+}
+
+async function finishImport(data, incompleteMessage) {
+  clearImportedDetails();
+  applyImportedProfile(data.profile || {});
+  updateProfileSummary(data.profile || {});
+  if (!data.complete || !data.profile?.name || !data.profile?.location || !data.profile?.targetRoles?.length) {
+    get("profile-details").open = true;
+    get("profile-state").textContent = "Review details";
+    get("import-status").textContent = incompleteMessage;
+    return;
+  }
+  await saveProfile();
+  get("profile-details").open = false;
+  get("profile-setup").open = false;
+  get("import-status").textContent = "Profile saved automatically. You can edit it any time.";
+  matchForm.requestSubmit();
+  get("results-title").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 profileForm.addEventListener("submit", async event => {
@@ -300,14 +320,7 @@ async function importLinkedIn() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
     });
-    clearImportedDetails();
-    applyImportedProfile(data.profile || {});
-    updateProfileSummary(data.profile || {});
-    get("profile-details").open = true;
-    get("profile-state").textContent = "Review details";
-    get("import-status").textContent = data.complete
-      ? "Public details filled below. Review and save them."
-      : "This link shared limited public details. Paste your LinkedIn page above, or search without a profile.";
+    await finishImport(data, "This link shared limited public details. Paste your LinkedIn page above, or search without a profile.");
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
 }
@@ -322,13 +335,7 @@ get("import-text").addEventListener("click", async () => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
     });
-    clearImportedDetails();
-    applyImportedProfile(data.profile);
-    updateProfileSummary(data.profile);
-    get("profile-details").open = true;
-    get("import-status").textContent = data.complete
-      ? "Details filled below. Review them, then save your profile."
-      : "Some details were not found. Add your location and roles below, then save.";
+    await finishImport(data, "Some details were not found. Add your name, location, or career areas below, then save.");
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
 });
@@ -348,15 +355,7 @@ get("linkedin-pdf").addEventListener("change", async event => {
   get("import-status").textContent = "Reading your PDF…";
   try {
     const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
-    clearImportedDetails();
-    applyImportedProfile(data.profile);
-    updateProfileSummary(data.profile);
-    get("profile-details").open = true;
-    if (!data.profile.location || !data.profile.targetRoles?.length) {
-      get("import-status").textContent = "Review the fields below. Add a location or roles if they are missing, then save.";
-      return;
-    }
-    get("import-status").textContent = "Details filled below. Review them, then save your profile.";
+    await finishImport(data, "Some details were not found. Add your name, location, or career areas below, then save.");
   } catch (error) { get("import-status").textContent = error.message; }
   finally { event.target.value = ""; }
 });
