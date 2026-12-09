@@ -549,6 +549,7 @@ async function search(form, path, params) {
     const termLabel = data.meta?.targetTerm?.label ?? (path === "/api/search" ? "Co-op title search" : "Career matches (no term filter)");
     const warning = Object.values(data.meta?.failures || {}).some(Boolean) ? " · Some provider searches failed" : "";
     const screened = data.meta?.uniqueFound ? ` · ${data.meta.uniqueFound} listings screened` : "";
+    const pagesSearched = data.meta?.searchedPages ? ` · ${data.meta.searchedPages} source pages searched` : "";
     const detailed = data.meta?.detailedCount ? ` · ${data.meta.detailedCount} descriptions reviewed` : "";
     const unknownDates = data.meta?.unknownDateCount
       ? ` · ${data.meta.unknownDateCount} listings ${data.meta.postingWindow === "15m" || data.meta.postingWindow === "60m" ? "without exact posting times (excluded)" : `without reliable dates${data.meta.postingWindow === "all" ? " (kept for review)" : " excluded by date filter"}`}` : "";
@@ -565,7 +566,7 @@ async function search(form, path, params) {
       : data.meta?.sourceSelection === "other" ? "Other job sites only" : "All job sites";
     const sourceSummary = ` · Sources: ${sourceCounts.LinkedIn || 0} LinkedIn, ${sourceCounts.FreeHire || 0} company listings${sourceCounts.AutoJob ? `, ${sourceCounts.AutoJob} AutoJob` : ""}`;
     const marketScope = data.meta?.marketScope === "Canada-wide" ? " · Canada-wide" : "";
-    searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + marketScope + ` · ${sourceChoice}` + termCounts + sourceSummary + screened + detailed + unknownDates + warning;
+    searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + marketScope + ` · ${sourceChoice}` + termCounts + sourceSummary + pagesSearched + screened + detailed + unknownDates + warning;
     if (watchScan) {
       const newCount = jobs.filter(job => job.isNew).length;
       const checked = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
