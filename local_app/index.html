@@ -34,10 +34,6 @@
         <p class="hero-description" id="engine-description">Choose a work term and match current student openings to your profile.</p>
       </div>
       <div class="hero-search">
-        <div class="engine-switch" role="group" aria-label="Choose a job search">
-          <button id="mode-coop" type="button" aria-pressed="true">Co-op / internship</button>
-          <button id="mode-general" type="button" aria-pressed="false">General jobs · Canada</button>
-        </div>
         <p class="search-eyebrow" id="engine-label">CO-OP MATCHING</p>
         <h2 id="engine-title">Find my co-op matches</h2>
         <p id="engine-help">Select a work term. For tailored matches, paste your LinkedIn profile or add a résumé below.</p>
@@ -45,11 +41,9 @@
           <label id="term-field">Work term
             <select id="term" name="term">
               <option value="next">Loading upcoming terms…</option>
-              <option value="">Co-op / internship · no term filter</option>
+              <option value="">Any co-op term</option>
             </select>
           </label>
-          <label id="general-query-field" hidden>Role or skills <input id="general-query" name="query" placeholder="e.g. customer support, finance, IT"></label>
-          <label id="general-location-field" hidden>Location <input id="general-location" name="location" value="Canada"></label>
           <label>Posted within
             <select id="window" name="window">
               <option value="all" selected>Any posting date</option>
@@ -87,13 +81,12 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Paste your LinkedIn profile or add a résumé for tailored matches.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">Choose one option below. If we find enough details, the app saves your profile and starts searching automatically. You can edit it later.</p>
-      <button id="skip-profile" class="secondary skip-profile" type="button">Search without a profile</button>
+      <p class="profile-intro">Add your LinkedIn page text or résumé for personalized co-op matches. You can search by title without a profile.</p>
       <form id="profile-form">
         <div class="profile-import-grid">
           <div class="pdf-upload">
             <strong>Paste your LinkedIn page</strong>
-            <p>Open your profile, expand any sections you need, then press <kbd>Ctrl+A</kbd> and <kbd>Ctrl+C</kbd>. Paste below with <kbd>Ctrl+V</kbd>. On Mac, use <kbd>⌘</kbd>.</p>
+            <p>On your LinkedIn profile, close any open chats or menus, then press <kbd>Ctrl+A</kbd> and <kbd>Ctrl+C</kbd>. Paste here with <kbd>Ctrl+V</kbd>. On Mac, use <kbd>⌘</kbd>.</p>
             <label for="linkedin-text">Copied page text</label>
             <textarea id="linkedin-text" rows="5" placeholder="Paste your LinkedIn profile page"></textarea>
             <button id="import-text" type="button">Read copied page</button>
@@ -136,7 +129,7 @@
     <details class="manual panel">
       <summary><span class="tool-title">Search by job title instead</span><span class="tool-subtitle">Optional</span></summary>
       <form id="manual-form">
-        <label>Role or skills <input name="query" placeholder="Leave blank to search your saved profile"></label>
+        <label>Co-op role or skill <input name="query" placeholder="e.g., business analyst co-op"></label>
         <label>Location <input name="location" value="Canada" placeholder="City, region, country"></label>
         <label>Posted within
           <select name="days">
@@ -155,7 +148,7 @@
         </label>
         <button type="submit">Search jobs</button>
       </form>
-      <p id="manual-search-status" class="term-status" role="status">Use this only when you want to search one specific title. Your profile search is above.</p>
+      <p id="manual-search-status" class="term-status" role="status">No profile is needed. Enter a co-op role or skill to search.</p>
     </details>
     </div>
 

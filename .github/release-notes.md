@@ -1,10 +1,9 @@
 ## What changed
 
-- Saves complete LinkedIn page and résumé imports automatically, then starts finding matches.
-- Keeps the specific-title search closed and clearly optional after importing a profile.
-- Asks for review only when the import is missing essential details.
-- Stops copied LinkedIn text before sidebar suggestions and private chat content.
-- Keeps the public LinkedIn link optional because it may share too little information.
+- Simplifies the app to one co-op and internship search flow; removes the separate General jobs mode.
+- Makes the profile optional and directs users without one to a co-op title search.
+- Clarifies the LinkedIn copy step and avoids copying open chat or menu content.
+- Keeps the work-term search, date window, sources, and optional new-job checks together.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
 
 ## Download and run

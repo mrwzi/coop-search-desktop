@@ -308,7 +308,7 @@ const options = {
       if (!authAllowed(`match:${account.id}`, 30)) return json({ error: "Search limit reached. Try again in 15 minutes." }, 429);
       try {
         const saved = savedProfile()?.profile;
-        if (!saved) return json({ error: "Add a profile to search across your career paths, or use General jobs with a role or skill." }, 400);
+        if (!saved) return json({ error: "Add a profile to search your co-op career paths, or search for a co-op title." }, 400);
         const mode = url.searchParams.get("mode") || "coop";
         if (!["coop", "general"].includes(mode)) return json({ error: "Choose a valid search type." }, 400);
         const requestedQuery = (url.searchParams.get("query") || "").trim().slice(0, 120);
