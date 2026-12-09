@@ -23,6 +23,8 @@ test("Canada-wide search includes provinces and country facets but excludes US-o
   expect(isCanadianListing({ location: "Montreal, QC" })).toBe(true);
   expect(isCanadianListing({ countries: ["CA"] })).toBe(true);
   expect(isCanadianListing({ location: "Seattle, WA" })).toBe(false);
+  expect(isCanadianListing({ location: "Arlington, Virginia, USA", countries: ["CA", "US"] })).toBe(false);
+  expect(isCanadianListing({ location: "Remote in Canada and the United States", countries: ["CA", "US"] })).toBe(true);
 });
 
 test("matches common localized city names across profile and posting languages", () => {

@@ -66,7 +66,12 @@ export function hasCountry(job: { countries?: unknown }, countryCode: string) {
 
 export function isCanadianListing(job: { countries?: unknown; location?: unknown }) {
   const place = String(job.location || "");
-  return hasCountry(job, "CA") || /\bcanada\b|\b(?:ontario|quebec|québec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|prince edward island|northwest territories|nunavut|yukon)\b|,\s*(?:on|qc|bc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)\b/i.test(place);
+  const explicitlyCanada = /\bcanada\b|\b(?:ontario|quebec|québec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|prince edward island|northwest territories|nunavut|yukon)\b|,\s*(?:on|qc|bc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)\b/i.test(place);
+  const explicitlyUS = /\b(?:united states|u\.s\.a?\.?|usa)\b|,\s*(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\b/i.test(place);
+  // Provider country facets can be contradictory. Prefer the actual location
+  // when it clearly identifies a US posting, while preserving explicit cross-border listings.
+  if (explicitlyUS && !explicitlyCanada) return false;
+  return explicitlyCanada || hasCountry(job, "CA");
 }
 
 const cityAliases: Record<string, string[]> = {

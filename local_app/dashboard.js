@@ -214,7 +214,10 @@ async function checkForNewJobs(manual = false) {
     return;
   }
   if (busy) {
-    watchStatus("A search is already running. The next check will retry automatically.");
+    // The periodic timer will retry after the active search finishes. Only
+    // show a message for an explicit user click; silent timer retries avoid
+    // replacing a useful live status with a stale warning.
+    if (manual) watchStatus("A search is already running. Try again when it finishes.", watchEnabled ? "active" : "idle");
     return;
   }
   try { await refreshTerms(); }
