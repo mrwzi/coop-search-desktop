@@ -1,7 +1,6 @@
 const get = id => document.getElementById(id);
 const results = get("results");
 const matchForm = get("match-form");
-const manualForm = get("manual-form");
 const term = get("term");
 const filters = [get("filter"), get("path"), get("fit"), get("sort")];
 let jobs = [];
@@ -10,8 +9,6 @@ let searchLabel = "";
 let activeTermLabel = null;
 const profileForm = get("profile-form");
 const profileKey = "coop-search-profile-v2";
-const watchQueryKey = "coop-search-watch-query-v1";
-const watchLocationKey = "coop-search-watch-location-v1";
 let activeProfile = null;
 let signedInAccount = null;
 let localMode = false;
@@ -21,10 +18,6 @@ let browserProfile = null;
 let recoveryNext = "app";
 const watchIntervalMs = 30 * 60 * 1000;
 let watchEnabled = false;
-try {
-  manualForm.elements.namedItem("query").value = localStorage.getItem(watchQueryKey) || "";
-  manualForm.elements.namedItem("location").value = localStorage.getItem(watchLocationKey) || "Canada";
-} catch {}
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
 if (!browserProfile) {
   try {
@@ -72,13 +65,6 @@ function updateProfileSummary(profile = activeProfile) {
   preview.textContent = [needsNameReview ? "Profile details need review" : name, location, `${roles} career path${roles === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 }
 
-for (const input of [manualForm.elements.namedItem("query")]) {
-  input.addEventListener("input", () => localStorage.setItem(watchQueryKey, input.value));
-}
-for (const input of [manualForm.elements.namedItem("location")]) {
-  input.addEventListener("input", () => localStorage.setItem(watchLocationKey, input.value));
-}
-
 async function saveProfile() {
   if (!signedInAccount) throw new Error("Open the local engine before saving your profile.");
   const saved = await request("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readProfile()) });
@@ -91,9 +77,6 @@ async function saveProfile() {
   get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
   updateProfileSummary(activeProfile);
   profileForm.querySelector('button[type="submit"]').textContent = signedInAccount ? "Save profile to my account" : "Save profile on this computer";
-  manualForm.elements.namedItem("location").value = activeProfile.location || "";
-  document.querySelector(".manual").open = false;
-  get("manual-search-status").textContent = "Optional: enter a job title only if you want to narrow the search.";
   configureWatcher();
   showInitialState();
 }
@@ -182,9 +165,15 @@ function detectedAgeLabel(value) {
 }
 
 function configureWatcher(checkOnOpen = false, forceCheck = false) {
-  const enabled = localStorage.getItem(watchStorageKey("enabled")) === "true";
+  const enabled = Boolean(activeProfile) && localStorage.getItem(watchStorageKey("enabled")) === "true";
   watchEnabled = enabled;
   get("watch-enabled").checked = enabled;
+  get("watch-enabled").disabled = !activeProfile;
+  get("watch-now").disabled = !activeProfile;
+  if (!activeProfile) {
+    watchStatus("Add a profile to enable automatic checks.");
+    return;
+  }
   const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
   if (!enabled) {
     watchStatus("Automatic checks are off. Use “Check now” for a one-time fresh scan.");
@@ -198,35 +187,21 @@ function configureWatcher(checkOnOpen = false, forceCheck = false) {
 
 async function checkForNewJobs(manual = false) {
   if (!manual && (!watchEnabled || document.hidden)) return;
+  if (!activeProfile) {
+    watchStatus("Add and save your profile to check for new matches.");
+    get("profile-setup").open = true;
+    get("profile-setup").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   if (busy) {
     watchStatus("A search is already running. The next check will retry automatically.");
     return;
   }
-  if (activeProfile) {
-    try { await refreshTerms(); }
-    catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
-  }
+  try { await refreshTerms(); }
+  catch { watchStatus("Could not refresh work terms. Try again when the engine is online."); return; }
   const params = new URLSearchParams();
   params.set("mode", searchMode);
   if (term.value) params.set("term", term.value);
-  if (!activeProfile) {
-    const query = String(manualForm.elements.namedItem("query").value || "").trim();
-    const location = String(manualForm.elements.namedItem("location").value || "").trim() || "Canada";
-    if (!query) {
-      watchStatus("Add a co-op title or skill in the optional search form first. No profile or upload is needed.");
-      document.querySelector(".manual").open = true;
-      manualForm.elements.namedItem("query").focus();
-      return;
-    }
-    params.set("query", query);
-    params.set("location", location);
-    params.set("days", "7");
-    params.set("source", get("source").value);
-    params.set("watch", "1");
-    params.set("fresh", "1");
-    await search(matchForm, "/api/search", params);
-    return;
-  }
   // Keep a 7-day overlap so delayed source indexing does not hide a new match.
   params.set("days", "7");
   params.set("source", get("source").value);
@@ -329,26 +304,26 @@ function showInitialState() {
   const panel = document.createElement("div");
   panel.className = "empty panel ready-state";
   const title = document.createElement("strong");
-  title.textContent = hasProfile ? "Ready to find your co-op matches?" : "Find co-op jobs by title";
+  title.textContent = hasProfile ? "Ready to find your co-op matches?" : "Set up your profile to find matches";
   const description = document.createElement("p");
   description.textContent = hasProfile
     ? "Your profile is ready. Choose a work term above and start the search."
-    : "No profile is needed. Open the optional title search below and enter a co-op role or skill.";
+    : "Paste your LinkedIn profile text or upload a résumé. We’ll use it to search across your career paths.";
   const action = document.createElement("button");
   action.type = "button";
   action.className = "empty-action";
-  action.textContent = hasProfile ? "Find co-op matches" : "Search by title";
+  action.textContent = hasProfile ? "Find co-op matches" : "Set up my profile";
   action.addEventListener("click", () => {
     if (hasProfile) matchForm.requestSubmit();
     else {
-      document.querySelector(".manual").open = true;
-      document.querySelector(".manual").scrollIntoView({ behavior: "smooth", block: "center" });
-      manualForm.elements.namedItem("query").focus();
+      get("profile-setup").open = true;
+      get("profile-setup").scrollIntoView({ behavior: "smooth", block: "center" });
+      get("linkedin-text").focus();
     }
   });
   panel.append(title, description, action);
   results.replaceChildren(panel);
-  get("scan-summary").textContent = hasProfile ? "Profile ready · choose a work term and search." : "Search co-op openings by title, or add a profile for personalized matches.";
+  get("scan-summary").textContent = hasProfile ? "Profile ready · choose a work term and search." : "Add your profile to start searching across your career paths.";
 }
 
 function list(title, items = []) {
@@ -492,7 +467,7 @@ async function loadProviders() {
 async function search(form, path, params) {
   if (busy) return;
   busy = true;
-  const buttons = [matchForm, manualForm].map(item => item.querySelector("button"));
+  const buttons = [matchForm.querySelector("button")];
   buttons.forEach(button => { button.disabled = true; });
   const button = form.querySelector("button");
   const buttonText = button.innerHTML;
@@ -605,44 +580,15 @@ matchForm.addEventListener("submit", async event => {
   params.set("mode", searchMode);
   if (term.value) params.set("term", term.value);
   if (!activeProfile) {
-    const query = String(manualForm.elements.namedItem("query").value || "").trim();
-    if (!query) {
-      document.querySelector(".manual").open = true;
-      get("manual-search-status").textContent = "No profile or upload is needed. Enter a job title or skill here to search current listings.";
-      manualForm.elements.namedItem("query").focus();
-      return;
-    }
-    params.set("query", query);
-    params.set("location", String(manualForm.elements.namedItem("location").value || "").trim() || "Canada");
-    params.set("days", get("window").value);
-    params.set("source", get("source").value);
-    params.set("fresh", "1");
-    search(matchForm, "/api/search", params);
+    get("profile-setup").open = true;
+    get("profile-setup").scrollIntoView({ behavior: "smooth", block: "center" });
+    get("import-status").textContent = "Add your LinkedIn profile text or résumé before searching.";
+    get("linkedin-text").focus();
     return;
   }
   params.set("days", get("window").value);
   params.set("source", get("source").value);
   search(matchForm, "/api/match", params);
-});
-manualForm.addEventListener("submit", event => {
-  event.preventDefault();
-  const query = String(manualForm.elements.namedItem("query").value || "").trim();
-  if (!query) {
-    if (!activeProfile) {
-      get("manual-search-status").textContent = "Enter a role, or save a profile to search across your career paths.";
-      return;
-    }
-    const params = new URLSearchParams();
-    if (term.value) params.set("term", term.value);
-    params.set("days", manualForm.elements.namedItem("days").value);
-    params.set("source", manualForm.elements.namedItem("source").value);
-    params.set("fresh", "1");
-    get("manual-search-status").textContent = "Searching your saved career paths and ranking current matches…";
-    void search(manualForm, "/api/match", params);
-    return;
-  }
-  get("manual-search-status").textContent = "Searching for the role you entered…";
-  search(manualForm, "/api/search", new URLSearchParams(new FormData(manualForm)));
 });
 filters.forEach(filter => filter.addEventListener("input", render));
 get("include-unconfirmed").addEventListener("change", render);
@@ -726,13 +672,11 @@ async function loadAccountProfile() {
   for (const key of ["name", "location", "education", "skills", "targetRoles", "profileText"]) profileForm.elements.namedItem(key).value = "";
   const profile = await request("/api/profile");
   if (profile.profileRequired) {
-    manualForm.elements.namedItem("location").value = "";
     get("profile-state").textContent = "Set up your profile";
     updateProfileSummary(null);
     get("profile-setup").open = false;
     if (browserProfile?.location && browserProfile?.targetRoles) {
       applyImportedProfile(browserProfile);
-      manualForm.elements.namedItem("location").value = browserProfile.location;
       updateProfileSummary(browserProfile);
       get("profile-details").open = true;
       get("browser-profile-migration").hidden = false;
@@ -741,7 +685,6 @@ async function loadAccountProfile() {
   } else {
     applyImportedProfile(profile);
     activeProfile = profile;
-    manualForm.elements.namedItem("location").value = profile.location || "";
     get("profile-state").textContent = localMode ? "Saved on this computer" : "Saved to your account";
     updateProfileSummary(profile);
   }
