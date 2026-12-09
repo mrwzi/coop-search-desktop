@@ -133,6 +133,14 @@
             </select>
           </label>
         </div>
+        <section id="new-results-banner" class="new-results-banner" aria-live="polite" hidden>
+          <div class="new-results-copy">
+            <span class="new-results-kicker">JUST DETECTED</span>
+            <strong id="new-results-title"></strong>
+            <p id="new-results-items"></p>
+          </div>
+          <button id="new-results-toggle" class="secondary" type="button"></button>
+        </section>
         <div id="filters" class="filters" hidden>
           <label>Filter results <input id="filter" type="search" placeholder="Company, role or city"></label>
           <label>Career path <select id="path"><option value="">All career paths</option></select></label>

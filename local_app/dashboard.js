@@ -18,6 +18,7 @@ let browserProfile = null;
 let recoveryNext = "app";
 const watchIntervalMs = 30 * 60 * 1000;
 let watchEnabled = false;
+let newOnly = false;
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
 if (!browserProfile) {
   try {
@@ -375,7 +376,7 @@ function jobCard(job) {
   ].filter(([key]) => Number.isFinite(Number(dimensions[key])));
   const hasDetails = match && (match.fullDetail || match.reasons?.length || checks.length);
   const scoreClass = match?.score >= 75 ? "score-strong" : match?.score >= 60 ? "score-good" : "score-review";
-  return `<article class="job panel">
+  return `<article class="job panel${job.isNew ? " job-new" : ""}">
     <div class="job-top">
       <div class="job-main">
         <p class="job-source">${escapeHtml(job.sourcePortal || "Job listing")} <span aria-hidden="true">/</span> ${escapeHtml(job.careerPath || "Co-op and internship")}</p>
@@ -383,8 +384,8 @@ function jobCard(job) {
         <p class="job-meta">${escapeHtml(job.company || "Company unlisted")}</p>
         <p class="job-location">${escapeHtml([job.location || "Location unlisted", (job.postedAt || job.date) ? "Posted " + postingAgeLabel(job.postedAt || job.date) : "Date unlisted"].filter(Boolean).join(" · "))}</p>
         <div class="tags">
-          ${job.isNew ? '<span class="tag good">Newly found</span>' : ""}
-          ${job.detectedAt ? `<span class="tag">Detected by app ${escapeHtml(detectedAgeLabel(job.detectedAt))}</span>` : ""}
+          ${job.isNew ? '<span class="tag new-detected">New in this check</span>' : ""}
+          ${job.detectedAt ? `<span class="tag">Detected ${escapeHtml(detectedAgeLabel(job.detectedAt))}</span>` : ""}
           ${job.isOlder ? '<span class="tag warn">Older posting · check if open</span>' : ""}
           ${match?.fullDetail ? '<span class="tag good">Description reviewed</span>' : match ? '<span class="tag warn">Preview only</span>' : ""}
           ${match?.targetTermMatch ? '<span class="tag good">Selected term</span>' : ""}
@@ -414,7 +415,30 @@ function jobCard(job) {
   </article>`;
 }
 
+function updateNewResultsBanner() {
+  const banner = get("new-results-banner");
+  const detected = jobs.filter(job => job.isNew);
+  if (!detected.length) {
+    banner.hidden = true;
+    newOnly = false;
+    return;
+  }
+  banner.hidden = false;
+  get("new-results-title").textContent = `${detected.length} new job${detected.length === 1 ? "" : "s"} since your last check`;
+  const examples = detected.slice(0, 3).map(job => `${job.company || "Company unlisted"} — ${job.title || "Untitled role"}`);
+  const remaining = detected.length - examples.length;
+  get("new-results-items").textContent = examples.join(" · ") + (remaining > 0 ? ` · and ${remaining} more` : "");
+  get("new-results-toggle").textContent = newOnly ? `Show all ${jobs.length} matches` : `Show only ${detected.length} new`;
+  get("new-results-toggle").setAttribute("aria-pressed", String(newOnly));
+}
+
+get("new-results-toggle").addEventListener("click", () => {
+  newOnly = !newOnly;
+  render();
+});
+
 function render() {
+  updateNewResultsBanner();
   if (busy || !jobs.length) return;
   const query = get("filter").value.trim().toLowerCase();
   const path = get("path").value;
@@ -422,7 +446,8 @@ function render() {
   const shown = jobs.filter(job => {
     const match = job.match;
     const text = [job.title, job.company, job.location].join(" ").toLowerCase();
-    return (!activeTermLabel || get("include-unconfirmed").checked || match?.targetTermMatch)
+    return (!newOnly || job.isNew)
+      && (!activeTermLabel || get("include-unconfirmed").checked || match?.targetTermMatch)
       && (!query || text.includes(query)) && (!path || job.careerPath === path)
       && (fit !== "term" || match?.targetTermMatch)
       && (fit !== "four" || match?.duration === "four-month")
@@ -435,7 +460,8 @@ function render() {
     fit: (a, b) => byScore(a, b) || byDate(a, b),
     company: (a, b) => (a.company || "").localeCompare(b.company || "") || byScore(a, b),
   };
-  if (sorts[get("sort").value]) shown.sort(sorts[get("sort").value]);
+  const selectedSort = sorts[get("sort").value];
+  shown.sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)) || (selectedSort ? selectedSort(a, b) : 0));
   get("scan-summary").textContent = `${shown.length} of ${jobs.length} results · ${searchLabel}`;
   get("employer-panel").hidden = !shown.length;
   get("filters").hidden = !shown.length;
@@ -521,6 +547,7 @@ async function search(form, path, params) {
     const data = await request(path + "?" + params, options);
     if (watchScan) localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
     jobs = data.results || [];
+    if (!watchScan) newOnly = false;
     activeTermLabel = data.meta?.targetTerm?.label || null;
     for (const job of jobs) {
       const postedAt = job.date && /^\d{4}-\d{2}-\d{2}/.test(job.date)

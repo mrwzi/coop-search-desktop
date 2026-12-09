@@ -1,5 +1,6 @@
 ## What changed
 
+- Makes newly detected jobs easy to identify with a named summary, a list of examples, new-first ordering, and a one-click new-jobs-only view.
 - Simplifies the app to one co-op and internship search flow; removes the separate General jobs mode.
 - Requires a saved matching profile and keeps the main search focused on its career paths and work terms.
 - Removes the LinkedIn link field from profile setup; pasted profile text or a résumé is enough.
