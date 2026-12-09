@@ -104,6 +104,7 @@ h1 span { color: #a3e7dc; }
 #watch-status[data-state="active"]::before { background: #26a269; box-shadow: 0 0 0 3px #26a26920; animation: watch-pulse 1.8s ease-out infinite; }
 #watch-status[data-state="error"]::before { background: #d17138; }
 .watch-controls > .watch-next { margin-top: -3px; padding-left: 16px; color: var(--muted); }
+.source-note { margin: 10px 0 6px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
 @keyframes watch-pulse { 0%, 100% { box-shadow: 0 0 0 3px #26a26920; } 50% { box-shadow: 0 0 0 6px #26a26910; } }
 @media (prefers-reduced-motion: reduce) { #watch-status[data-state="active"]::before { animation: none; } }
 

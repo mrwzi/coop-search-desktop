@@ -99,7 +99,7 @@ export function evaluateJob(job: any, fullDetail: boolean, targetTerm: ReturnTyp
   let locationScore = 40;
   const place = String(job.location || "").toLowerCase();
   const homeCity = profile.location.split(",")[0]?.trim().toLowerCase();
-  const canadaWide = profile.location.trim().toLowerCase() === "canada";
+  const canadaWide = profile.country === "CA";
   const canadianPosting = isCanadianListing(job);
   if (canadaWide && canadianPosting) {
     locationVerdict = "PASS"; locationNote = "Within Canada-wide search area"; locationScore = 78;

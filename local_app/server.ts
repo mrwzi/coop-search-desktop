@@ -7,6 +7,7 @@ import { careerPathFor, hasCountry, hasPrecisePostingTime, isCanadianListing, is
 import { academicTerms, onlyPastTermInTitle, termEvidence } from "./terms.ts";
 import { authAllowed, changePassword, clearSessionCookie, createAccount, currentAccount, deleteAccount, endSession, getLocalProfile, getProfile, putLocalProfile, putProfile, recoverAccount, rotateRecoveryCode, secureCookie, startSession, verifyAccount } from "./auth.ts";
 import { evaluateJob } from "./evaluation.ts";
+import { buildSearchTerms } from "./searchPlan.ts";
 
 const root = join(import.meta.dir, "..");
 const packageMetadata = await Bun.file(join(import.meta.dir, "package.json")).json();
@@ -168,6 +169,9 @@ function inOntarioMarket(job: any) {
 function inProfileMarket(job: any, profile: SearchProfile) {
   const requested = profile.location.trim().toLowerCase();
   const place = String(job.location || "").toLowerCase();
+  // A Canadian co-op search is country-wide; the profile city remains useful for
+  // match scoring, but should not hide listings elsewhere in Canada at discovery.
+  if (profile.country === "CA") return isCanadianListing(job);
   if (["canada", "canada-wide", "all canada"].includes(requested)) {
     return isCanadianListing(job);
   }
@@ -338,21 +342,18 @@ const options = {
         const minuteWindow = age === "15m" ? 15 : age === "60m" ? 60 : null;
         const linkedinAge = minuteWindow ? ["--jobage-minutes", String(minuteWindow)] : age === "all" ? [] : ["--jobage", age];
         const otherAge = age === "all" ? [] : ["--jobage", minuteWindow ? "1" : age];
-        const termYear = targetTerm?.label.match(/\d{4}/)?.[0];
-        const seasons = targetTerm?.label.startsWith("Spring / Summer") ? ["Spring", "Summer"]
-          : targetTerm ? [targetTerm.label.split(" ")[0]] : [];
-        const termTerms = seasons.flatMap(season => [`${season} ${termYear} co-op`, `${season} ${termYear} intern`]).slice(0, 4);
-        const terms = [...new Set([...baseTerms, ...termTerms])].slice(0, 16);
+        const terms = buildSearchTerms(baseTerms, targetTerm?.label);
         const cacheKey = `${account.id}:${mode}:${requestedQuery}:${profile.location}:${targetTerm?.key || "default"}:${age}:${source}:${Bun.hash(JSON.stringify(profile))}`;
         const cached = matchCache.get(cacheKey);
         if (!forceFresh && cached && Date.now() - cached.at < 15 * 60 * 1000) {
           const value = cached.value as { meta: Record<string, unknown>; results: unknown[] };
           return json({ ...value, meta: { ...value.meta, cached: true } });
         }
-        const linkedinSearches = terms.map(query => ({ query, location: profile.location }));
+        const searchLocation = profile.country === "CA" ? "Canada" : profile.location;
+        const linkedinSearches = terms.map(query => ({ query, location: searchLocation }));
         const [searches, freehireRuns] = await Promise.all([
           useLinkedIn ? inBatches(linkedinSearches, ({ query, location }) => runLinkedIn(["search", "--query", query, "--location", location, ...linkedinAge, "--limit", "10"])) : Promise.resolve([]),
-          useOther && profile.country ? inBatches(terms, query => runFreeHire(["search", "--query", query, "--country", profile.country, ...otherAge, "--limit", "15", "--description-format", "text"])) : Promise.resolve([]),
+          useOther && profile.country ? inBatches(terms, query => runFreeHire(["search", "--query", query, "--country", profile.country, ...otherAge, "--limit", "25", "--description-format", "text"])) : Promise.resolve([]),
         ]);
         const failures = { LinkedIn: searches.filter(run => run.status === "rejected").length, FreeHire: freehireRuns.filter(run => run.status === "rejected").length };
         const totals = { LinkedIn: searches.length, FreeHire: freehireRuns.length };
@@ -441,7 +442,7 @@ const options = {
         const sourceCounts = ranked.reduce((acc: Record<string, number>, job: any) => { acc[job.sourcePortal] = (acc[job.sourcePortal] || 0) + 1; return acc; }, {});
         const sources = [...new Set(found.map((job: any) => job.sourcePortal).filter(Boolean))];
         const detailedCount = ranked.filter(job => job.match.fullDetail).length;
-        const value = { meta: { count: ranked.length, searchMode: mode, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, watchScan: watchMode, cached: false }, results: ranked };
+        const value = { meta: { count: ranked.length, searchMode: mode, searchedTerms: totals.LinkedIn + totals.FreeHire, rawFound: found.length, uniqueFound: unique.length, detailedCount, unknownDateCount, sources, sourceCounts, failures, sourceSelection: source, marketScope: profile.country === "CA" ? "Canada-wide" : profile.location, postingWindow: age, targetTerm: targetTerm ? { key: targetTerm.key, label: targetTerm.label, months: targetTerm.months } : null, fresh: forceFresh, watchScan: watchMode, cached: false }, results: ranked };
         if (!forceFresh) matchCache.set(cacheKey, { at: Date.now(), value });
         return json(value);
       } catch (error) {

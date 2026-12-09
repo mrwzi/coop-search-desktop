@@ -64,6 +64,18 @@ test("Canada-wide general search recognizes Canadian locations without claiming 
   expect(match.flags).toContain("Within Canada-wide search area");
 });
 
+test("a Canadian home city allows Canada-wide roles when discovery is country-wide", () => {
+  const match = evaluateJob({
+    title: "Business Analyst Co-op, Winter 2027",
+    location: "Vancouver, British Columbia, Canada",
+    description: "Four-month Winter 2027 work term. Excel and SQL are required.",
+    countries: ["CA"],
+  }, true, term(), profile);
+  expect(match.locationVerdict).toBe("PASS");
+  expect(match.dimensions.location).toBe(78);
+  expect(match.flags).toContain("Within Canada-wide search area");
+});
+
 test("explicitly closed deadlines and zero openings are not eligible active jobs", () => {
   const expired = evaluateJob({
     title: "Business Analyst Co-op, Winter 2027",

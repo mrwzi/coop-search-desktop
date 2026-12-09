@@ -564,7 +564,8 @@ async function search(form, path, params) {
     const sourceChoice = data.meta?.sourceSelection === "linkedin" ? "LinkedIn only"
       : data.meta?.sourceSelection === "other" ? "Other job sites only" : "All job sites";
     const sourceSummary = ` · Sources: ${sourceCounts.LinkedIn || 0} LinkedIn, ${sourceCounts.FreeHire || 0} company listings${sourceCounts.AutoJob ? `, ${sourceCounts.AutoJob} AutoJob` : ""}`;
-    searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + ` · ${sourceChoice}` + termCounts + sourceSummary + screened + detailed + unknownDates + warning;
+    const marketScope = data.meta?.marketScope === "Canada-wide" ? " · Canada-wide" : "";
+    searchLabel = termLabel + (postingWindow ? ` · ${postingWindow}` : "") + marketScope + ` · ${sourceChoice}` + termCounts + sourceSummary + screened + detailed + unknownDates + warning;
     if (watchScan) {
       const newCount = jobs.filter(job => job.isNew).length;
       const checked = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
