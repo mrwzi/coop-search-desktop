@@ -4,6 +4,7 @@
 - Requires a saved matching profile and keeps the main search focused on its career paths and work terms.
 - Removes the LinkedIn link field from profile setup; pasted profile text or a résumé is enough.
 - Removes the separate title-search panel; the main search ranks across the saved profile's career paths.
+- Shows a live status and countdown for the next 30-minute job check.
 - Clarifies the LinkedIn copy step and avoids copying open chat or menu content.
 - Keeps the work-term search, date window, sources, and optional new-job checks together.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.

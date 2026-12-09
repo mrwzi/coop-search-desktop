@@ -132,8 +132,27 @@ function watchStorageKey(kind) {
   return `coop-search-watch-v1:${scope}:${kind}`;
 }
 
-function watchStatus(message) {
-  get("watch-status").textContent = message;
+function watchStatus(message, state = watchEnabled ? "active" : "idle") {
+  const status = get("watch-status");
+  status.textContent = message;
+  status.dataset.state = state;
+}
+
+function updateWatchCountdown() {
+  const next = get("watch-next");
+  if (!watchEnabled || !activeProfile) {
+    next.textContent = "";
+    return;
+  }
+  const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
+  if (!lastScan) {
+    next.textContent = busy ? "First check is running…" : "First check starts now.";
+    return;
+  }
+  const remaining = Math.max(0, lastScan + watchIntervalMs - Date.now());
+  next.textContent = remaining === 0
+    ? "Next check is starting…"
+    : `Next check in ${Math.ceil(remaining / 60_000)} min`;
 }
 
 function postingAgeLabel(value) {
@@ -171,17 +190,18 @@ function configureWatcher(checkOnOpen = false, forceCheck = false) {
   get("watch-enabled").disabled = !activeProfile;
   get("watch-now").disabled = !activeProfile;
   if (!activeProfile) {
-    watchStatus("Add a profile to enable automatic checks.");
+    watchStatus("Add a profile to enable live checks.", "idle");
+    updateWatchCountdown();
     return;
   }
   const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
   if (!enabled) {
-    watchStatus("Automatic checks are off. Use “Check now” for a one-time fresh scan.");
+    watchStatus("Live checks are off.", "idle");
+    updateWatchCountdown();
     return;
   }
-  watchStatus(lastScan
-    ? `Automatic checks are on. Last checked ${new Date(lastScan).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}; next check is due within 30 minutes.`
-    : "Automatic checks are on. Checking for new jobs now.");
+  watchStatus("Live checks are on.", "active");
+  updateWatchCountdown();
   if (checkOnOpen && (forceCheck || !lastScan || Date.now() - lastScan >= watchIntervalMs)) void checkForNewJobs(false);
 }
 
@@ -217,11 +237,13 @@ get("watch-enabled").addEventListener("change", event => {
 });
 get("watch-now").addEventListener("click", () => { void checkForNewJobs(true); });
 setInterval(() => {
+  updateWatchCountdown();
   if (!watchEnabled || document.hidden) return;
   const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
   if (!lastScan || Date.now() - lastScan >= watchIntervalMs) void checkForNewJobs(false);
-}, 60 * 1000);
+}, 15 * 1000);
 document.addEventListener("visibilitychange", () => {
+  updateWatchCountdown();
   if (!document.hidden && watchEnabled) {
     const lastScan = Number(localStorage.getItem(watchStorageKey("last-scan")) || 0);
     if (!lastScan || Date.now() - lastScan >= watchIntervalMs) void checkForNewJobs(false);
@@ -474,7 +496,12 @@ async function search(form, path, params) {
   const watchScan = params.get("watch") === "1";
   const watchButton = get("watch-now");
   let firstSeenRun = false;
-  if (watchScan) { watchButton.disabled = true; watchButton.textContent = "Checking…"; }
+  if (watchScan) {
+    watchButton.disabled = true;
+    watchButton.textContent = "Checking…";
+    watchStatus("Checking for new matches now.", watchEnabled ? "active" : "idle");
+    get("watch-next").textContent = "Scanning LinkedIn and company listings…";
+  }
   button.textContent = "Searching…";
   get("filters").hidden = true;
   get("sort-wrap").hidden = true;
@@ -544,7 +571,8 @@ async function search(form, path, params) {
       const summary = firstSeenRun
         ? `${jobs.length} matches found on the first check. Later checks flag listings first detected by this app.`
         : newCount ? `${newCount} newly detected listing${newCount === 1 ? "" : "s"}.` : "No newly detected listings.";
-      watchStatus(`${summary} Checked at ${checked}.`);
+      watchStatus(`${summary} Checked at ${checked}.`, watchEnabled ? "active" : "idle");
+      updateWatchCountdown();
     }
     configureResults();
     if (!jobs.length) {
@@ -560,7 +588,11 @@ async function search(form, path, params) {
     activeTermLabel = null;
     get("scan-summary").textContent = "Search interrupted";
     empty("Could not complete the search", error.message, true);
-    if (watchScan) watchStatus(`Check failed: ${error.message}. It will retry within 30 minutes.`);
+    if (watchScan) {
+      localStorage.setItem(watchStorageKey("last-scan"), String(Date.now()));
+      watchStatus(`Check failed: ${error.message}`, "error");
+      updateWatchCountdown();
+    }
   } finally {
     busy = false;
     button.innerHTML = buttonText;

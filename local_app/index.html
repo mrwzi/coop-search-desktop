@@ -70,9 +70,10 @@
         </form>
         <p id="term-status" class="term-status" role="status">Only upcoming work terms appear here.</p>
         <div id="watch-controls" class="watch-controls">
-          <label class="watch-toggle"><input id="watch-enabled" type="checkbox"><span><strong>Keep checking for new jobs</strong><small>Every 30 minutes while this page is open and your computer is awake. App detection time is shown separately from source posting time.</small></span></label>
+          <label class="watch-toggle"><input id="watch-enabled" type="checkbox"><span><strong>Live job checks</strong><small>Checks every 30 minutes while this page is open and your computer is awake.</small></span></label>
           <button id="watch-now" class="secondary" type="button">Check now</button>
-          <p id="watch-status" role="status">Save your profile to enable automatic checks.</p>
+          <p id="watch-status" data-state="idle" role="status">Save your profile to enable live checks.</p>
+          <p id="watch-next" class="watch-next" aria-live="off"></p>
         </div>
       </div>
     </section>

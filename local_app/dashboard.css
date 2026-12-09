@@ -99,6 +99,13 @@ h1 span { color: #a3e7dc; }
 .watch-toggle small { color: var(--muted); font-size: .75rem; font-weight: 450; }
 .watch-controls > button { grid-column: 2; grid-row: 1; min-height: 38px; padding: 7px 12px; font-size: .8rem; }
 .watch-controls > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .75rem; }
+.watch-controls > #watch-status { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 650; }
+#watch-status::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #a6b4bd; }
+#watch-status[data-state="active"]::before { background: #26a269; box-shadow: 0 0 0 3px #26a26920; animation: watch-pulse 1.8s ease-out infinite; }
+#watch-status[data-state="error"]::before { background: #d17138; }
+.watch-controls > .watch-next { margin-top: -3px; padding-left: 16px; color: var(--muted); }
+@keyframes watch-pulse { 0%, 100% { box-shadow: 0 0 0 3px #26a26920; } 50% { box-shadow: 0 0 0 6px #26a26910; } }
+@media (prefers-reduced-motion: reduce) { #watch-status[data-state="active"]::before { animation: none; } }
 
 label { display: grid; gap: 7px; color: var(--ink); font-size: .81rem; font-weight: 700; }
 input, select, textarea { width: 100%; min-width: 0; min-height: 46px; padding: 10px 13px; border: 1px solid #cddae1; border-radius: 11px; background: #fff; color: var(--ink); font-size: .9rem; font-weight: 450; transition: border-color .16s ease, box-shadow .16s ease; }
