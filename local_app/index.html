@@ -81,15 +81,15 @@
     <details id="profile-setup" class="profile-setup panel">
       <summary class="profile-summary"><span class="profile-avatar" aria-hidden="true">✦</span><span class="profile-summary-main"><strong class="tool-title">Your profile</strong><small id="profile-preview">Paste your LinkedIn profile or add a résumé for tailored matches.</small></span><span id="profile-state"></span></summary>
       <div id="browser-profile-migration" class="migration-callout" hidden><strong>Finish setting up your account</strong><p>We found a profile in this browser. Review it below, then save it to your account so it is available after you sign out or use another device.</p><button id="save-browser-profile" type="button">Save this profile to my account</button></div>
-      <p class="profile-intro">Add your LinkedIn page text or résumé for personalized co-op matches. You can search by title without a profile.</p>
+      <p class="profile-intro">Paste your LinkedIn profile text or upload your résumé. No LinkedIn link is needed.</p>
       <form id="profile-form">
         <div class="profile-import-grid">
           <div class="pdf-upload">
-            <strong>Paste your LinkedIn page</strong>
-            <p>On your LinkedIn profile, close any open chats or menus, then press <kbd>Ctrl+A</kbd> and <kbd>Ctrl+C</kbd>. Paste here with <kbd>Ctrl+V</kbd>. On Mac, use <kbd>⌘</kbd>.</p>
+            <strong>Paste LinkedIn profile text</strong>
+            <p>On your profile, press <kbd>Ctrl+A</kbd>, then <kbd>Ctrl+C</kbd> and paste below. Close chat popups first. On Mac, use <kbd>⌘A</kbd> and <kbd>⌘C</kbd>.</p>
             <label for="linkedin-text">Copied page text</label>
             <textarea id="linkedin-text" rows="5" placeholder="Paste your LinkedIn profile page"></textarea>
-            <button id="import-text" type="button">Read copied page</button>
+            <button id="import-text" type="button">Use pasted profile</button>
           </div>
           <div class="pdf-upload resume-upload">
             <strong>Or upload a résumé PDF</strong>
@@ -98,13 +98,6 @@
             <input id="linkedin-pdf" class="visually-hidden" type="file" accept="application/pdf,.pdf">
           </div>
         </div>
-        <details class="optional-pdf"><summary>Have only a LinkedIn link?</summary>
-          <p>Public LinkedIn pages may hide most details. A link alone may not create a complete profile.</p>
-          <div class="import-row">
-            <label>LinkedIn profile link <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name" autocomplete="url"></label>
-            <button id="import-linkedin" type="button">Try public link</button>
-          </div>
-        </details>
         <details id="profile-details" class="profile-details">
           <summary>Review or edit profile details</summary>
           <div class="profile-fields">

@@ -10,7 +10,6 @@ let searchLabel = "";
 let activeTermLabel = null;
 const profileForm = get("profile-form");
 const profileKey = "coop-search-profile-v2";
-const linkedinDraftKey = "coop-search-linkedin-draft-v1";
 const watchQueryKey = "coop-search-watch-query-v1";
 const watchLocationKey = "coop-search-watch-location-v1";
 let activeProfile = null;
@@ -27,10 +26,6 @@ try {
   manualForm.elements.namedItem("location").value = localStorage.getItem(watchLocationKey) || "Canada";
 } catch {}
 try { browserProfile = JSON.parse(localStorage.getItem(profileKey) || "null"); } catch {}
-try {
-  const savedLink = localStorage.getItem(linkedinDraftKey);
-  if (savedLink && profileForm.elements.namedItem("linkedinUrl")) profileForm.elements.namedItem("linkedinUrl").value = savedLink;
-} catch {}
 if (!browserProfile) {
   try {
     const previous = JSON.parse(localStorage.getItem("coop-search-profile-v1") || "null");
@@ -131,7 +126,7 @@ profileForm.addEventListener("submit", async event => {
 });
 
 function applyImportedProfile(profile) {
-  for (const key of ["linkedinUrl", "name", "location", "education", "skills", "targetRoles", "profileText"]) {
+  for (const key of ["name", "location", "education", "skills", "targetRoles", "profileText"]) {
     const field = profileForm.elements.namedItem(key);
     if (!field || !profile[key]) continue;
     if (key === "name" && /^(?:my network|me|linkedin|home|jobs|messaging|notifications)$/i.test(String(profile[key]).trim())) {
@@ -258,23 +253,6 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-async function importLinkedIn() {
-  const url = profileForm.elements.namedItem("linkedinUrl").value;
-  const button = get("import-linkedin");
-  button.disabled = true;
-  try { localStorage.setItem(linkedinDraftKey, url); } catch {}
-  get("import-status").textContent = "Reading LinkedIn profile…";
-  try {
-    const data = await request("/api/linkedin-import", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
-    });
-    await finishImport(data, "This link shared limited public details. Paste your LinkedIn page above, or search without a profile.");
-  } catch (error) { get("import-status").textContent = error.message; }
-  finally { button.disabled = false; }
-}
-
-get("import-linkedin").addEventListener("click", importLinkedIn);
 get("import-text").addEventListener("click", async () => {
   const button = get("import-text");
   button.disabled = true;
@@ -282,25 +260,17 @@ get("import-text").addEventListener("click", async () => {
   try {
     const data = await request("/api/profile-text-import", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: get("linkedin-text").value, linkedinUrl: profileForm.elements.namedItem("linkedinUrl").value }),
+      body: JSON.stringify({ text: get("linkedin-text").value }),
     });
     await finishImport(data, "Some details were not found. Add your name, location, or career areas below, then save.");
   } catch (error) { get("import-status").textContent = error.message; }
   finally { button.disabled = false; }
 });
-profileForm.elements.namedItem("linkedinUrl").addEventListener("keydown", event => {
-  if (event.key === "Enter") { event.preventDefault(); importLinkedIn(); }
-});
-profileForm.elements.namedItem("linkedinUrl").addEventListener("change", event => {
-  try { localStorage.setItem(linkedinDraftKey, event.target.value); } catch {}
-});
-
 get("linkedin-pdf").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const form = new FormData();
   form.set("file", file);
-  form.set("linkedinUrl", profileForm.elements.namedItem("linkedinUrl").value);
   get("import-status").textContent = "Reading your PDF…";
   try {
     const data = await request("/api/profile-pdf-import", { method: "POST", body: form });
@@ -753,7 +723,7 @@ async function loadAccountProfile() {
   get("browser-profile-migration").hidden = true;
   get("profile-details").open = false;
   get("import-status").textContent = "";
-  for (const key of ["linkedinUrl", "name", "location", "education", "skills", "targetRoles", "profileText"]) profileForm.elements.namedItem(key).value = "";
+  for (const key of ["name", "location", "education", "skills", "targetRoles", "profileText"]) profileForm.elements.namedItem(key).value = "";
   const profile = await request("/api/profile");
   if (profile.profileRequired) {
     manualForm.elements.namedItem("location").value = "";

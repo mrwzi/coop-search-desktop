@@ -2,6 +2,7 @@
 
 - Simplifies the app to one co-op and internship search flow; removes the separate General jobs mode.
 - Makes the profile optional and directs users without one to a co-op title search.
+- Removes the LinkedIn link field from profile setup; pasted profile text or a résumé is enough.
 - Clarifies the LinkedIn copy step and avoids copying open chat or menu content.
 - Keeps the work-term search, date window, sources, and optional new-job checks together.
 - Includes the runtime and PDF reader in each Windows, Linux, and macOS download.
